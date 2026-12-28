@@ -162,13 +162,15 @@ function bookScreen(id) {
 const group = id => GROUPS.find(g => g.id === id);
 const isDone = id => BOOKS[id] ? done(id) : !!group(id) && allDone(group(id).ids);
 const label = id => BOOKS[id] ? BOOKS[id].name : group(id).name;
+// Shared pictures speak as the reader: "I finished the book of Genesis", "I finished the Gospels".
+const lead = id => BOOKS[id] ? 'I finished the book of' : 'I finished';
 
 async function shareScreen(id) {
   const me = ++renderNo;
   if (id && !isDone(id)) id = '';
   const party = celebrate && id; celebrate = false;
   const books = ALL.filter(done), groups = GROUPS.filter(g => allDone(g.ids));
-  const opt = x => `<option value="${x}"${x === id ? ' selected' : ''}>You read all of ${label(x)}</option>`;
+  const opt = x => `<option value="${x}"${x === id ? ' selected' : ''}>${lead(x)} ${label(x)}</option>`;
   view.innerHTML = `<h1>${party ? `You read all of ${label(id)}` : 'Share'}</h1>
     <div class="sharebox"><img alt="" id="pic"${party ? ' class="new"' : ''}>
       <div class="sharebox" style="margin:0;grid-template-columns:1fr;width:100%">
@@ -185,7 +187,7 @@ async function shareScreen(id) {
   const url = URL.createObjectURL(blob), img = $('#pic');
   img.onload = () => setTimeout(() => URL.revokeObjectURL(url), 60000);
   img.src = url;
-  img.alt = id ? `You read all of ${label(id)}` : `Bookshelf showing ${booksRead()} of 66 books finished`;
+  img.alt = id ? `${lead(id)} ${label(id)}` : `Bookshelf showing ${booksRead()} of 66 books finished`;
   const file = new File([blob], `bible-track-${id ? label(id).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'bookshelf'}.png`, { type: 'image/png' });
   const download = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); };
   const canShare = navigator.canShare && navigator.canShare({ files: [file] });
@@ -247,7 +249,7 @@ function drawFinished(id) {
   const p = pal(), ids = BOOKS[id] ? [id] : group(id).ids, big = ids.length > 13;
   const color = p.colors[BOOKS[ids[0]].shelf], bg = big ? p.bg : color, fg = big ? p.ink : on(color);
   const [c, x] = sheet(1080, 1350, bg);
-  x.fillStyle = fg; x.font = `500 58px ${SANS}`; x.fillText('You read all of', 80, 150);
+  x.fillStyle = fg; x.font = `500 58px ${SANS}`; x.fillText(lead(id), 80, 150);
   let size = 170, lines; const name = label(id).replace(/^(\d) /, "$1\u00a0"), maxLines = big ? 2 : 3, maxH = big ? 230 : 340;
   do { size -= 4; x.font = `800 ${size}px ${SERIF}`; lines = wrap(x, name, 920); }
   while (size > 50 && (lines.length > maxLines || lines.length * size > maxH || lines.some(l => x.measureText(l).width > 920)));
