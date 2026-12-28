@@ -86,6 +86,76 @@ const VERSES = [
   ["John 8:31–32", "If you continue in My word, you are truly My disciples. Then you will know the truth, and the truth will set you free."],
 ];
 
+// Shown when a book is finished: one well-known verse from each. Also Berean Standard Bible.
+const BOOK_VERSES = {
+  "GEN": ["Genesis 1:1", "In the beginning God created the heavens and the earth."],
+  "EXO": ["Exodus 14:14", "The LORD will fight for you; you need only to be still."],
+  "LEV": ["Leviticus 19:18", "Do not seek revenge or bear a grudge against any of your people, but love your neighbor as yourself. I am the LORD."],
+  "NUM": ["Numbers 6:24–26", "May the LORD bless you and keep you; may the LORD cause His face to shine upon you and be gracious to you; may the LORD lift up His countenance toward you and give you peace."],
+  "DEU": ["Deuteronomy 6:5", "And you shall love the LORD your God with all your heart and with all your soul and with all your strength."],
+  "JOS": ["Joshua 1:9", "Have I not commanded you to be strong and courageous? Do not be afraid; do not be discouraged, for the LORD your God is with you wherever you go."],
+  "JDG": ["Judges 6:12", "And the angel of the LORD appeared to Gideon and said, “The LORD is with you, O mighty man of valor.”"],
+  "RUT": ["Ruth 1:16", "For wherever you go, I will go, and wherever you live, I will live; your people will be my people, and your God will be my God."],
+  "1SA": ["1 Samuel 16:7", "The LORD does not see as man does. For man sees the outward appearance, but the LORD sees the heart."],
+  "2SA": ["2 Samuel 22:31", "As for God, His way is perfect; the word of the LORD is flawless. He is a shield to all who take refuge in Him."],
+  "1KI": ["1 Kings 19:12", "After the earthquake there was a fire, but the LORD was not in the fire. And after the fire came a still, small voice."],
+  "2KI": ["2 Kings 6:16", "“Do not be afraid,” Elisha answered, “for those who are with us are more than those who are with them.”"],
+  "1CH": ["1 Chronicles 16:34", "Give thanks to the LORD, for He is good; His loving devotion endures forever."],
+  "2CH": ["2 Chronicles 7:14", "If My people who are called by My name humble themselves and pray and seek My face and turn from their wicked ways, then I will hear from heaven, forgive their sin, and heal their land."],
+  "EZR": ["Ezra 7:10", "For Ezra had set his heart to study the Law of the LORD, to practice it, and to teach its statutes and ordinances in Israel."],
+  "NEH": ["Nehemiah 8:10", "Do not grieve, for the joy of the LORD is your strength."],
+  "EST": ["Esther 4:14", "And who knows if perhaps you have come to the kingdom for such a time as this?"],
+  "JOB": ["Job 19:25", "But I know that my Redeemer lives, and in the end He will stand upon the earth."],
+  "PSA": ["Psalm 23:1", "The LORD is my shepherd; I shall not want."],
+  "PRO": ["Proverbs 3:5–6", "Trust in the LORD with all your heart, and lean not on your own understanding; in all your ways acknowledge Him, and He will make your paths straight."],
+  "ECC": ["Ecclesiastes 3:1", "To everything there is a season, and a time for every purpose under heaven."],
+  "SNG": ["Song of Songs 8:7", "Mighty waters cannot quench love; rivers cannot sweep it away."],
+  "ISA": ["Isaiah 40:31", "But those who wait upon the LORD will renew their strength; they will mount up with wings like eagles; they will run and not grow weary, they will walk and not faint."],
+  "JER": ["Jeremiah 29:11", "For I know the plans I have for you, declares the LORD, plans to prosper you and not to harm you, to give you a future and a hope."],
+  "LAM": ["Lamentations 3:22–23", "Because of the loving devotion of the LORD we are not consumed, for His mercies never fail. They are new every morning; great is Your faithfulness!"],
+  "EZK": ["Ezekiel 36:26", "I will give you a new heart and put a new spirit within you; I will remove your heart of stone and give you a heart of flesh."],
+  "DAN": ["Daniel 2:20", "Blessed be the name of God forever and ever, for wisdom and power belong to Him."],
+  "HOS": ["Hosea 6:6", "For I desire mercy, not sacrifice, and the knowledge of God rather than burnt offerings."],
+  "JOL": ["Joel 2:28", "And afterward, I will pour out My Spirit on all people. Your sons and daughters will prophesy, your old men will dream dreams, your young men will see visions."],
+  "AMO": ["Amos 5:24", "But let justice roll on like a river, and righteousness like an ever-flowing stream."],
+  "OBA": ["Obadiah 21", "And the kingdom will belong to the LORD."],
+  "JON": ["Jonah 2:9", "But I, with the voice of thanksgiving, will sacrifice to You. I will fulfill what I have vowed. Salvation is from the LORD!"],
+  "MIC": ["Micah 6:8", "He has shown you, O man, what is good. And what does the LORD require of you but to act justly, to love mercy, and to walk humbly with your God?"],
+  "NAM": ["Nahum 1:7", "The LORD is good, a stronghold in the day of distress; He cares for those who trust in Him."],
+  "HAB": ["Habakkuk 3:18", "Yet I will exult in the LORD; I will rejoice in the God of my salvation!"],
+  "ZEP": ["Zephaniah 3:17", "The LORD your God is among you; He is mighty to save. He will rejoice over you with gladness; He will quiet you with His love; He will rejoice over you with singing."],
+  "HAG": ["Haggai 2:9", "The latter glory of this house will be greater than the former, says the LORD of Hosts. And in this place I will provide peace, declares the LORD of Hosts."],
+  "ZEC": ["Zechariah 4:6", "Not by might nor by power, but by My Spirit, says the LORD of Hosts."],
+  "MAL": ["Malachi 4:2", "But for you who fear My name, the sun of righteousness will rise with healing in its wings, and you will go out and leap like calves from the stall."],
+  "MAT": ["Matthew 6:33", "But seek first the kingdom of God and His righteousness, and all these things will be added unto you."],
+  "MRK": ["Mark 10:45", "For even the Son of Man did not come to be served, but to serve, and to give His life as a ransom for many."],
+  "LUK": ["Luke 19:10", "For the Son of Man came to seek and to save the lost."],
+  "JHN": ["John 3:16", "For God so loved the world that He gave His one and only Son, that everyone who believes in Him shall not perish but have eternal life."],
+  "ACT": ["Acts 1:8", "But you will receive power when the Holy Spirit comes upon you, and you will be My witnesses in Jerusalem, and in all Judea and Samaria, and to the ends of the earth."],
+  "ROM": ["Romans 8:28", "And we know that God works all things together for the good of those who love Him, who are called according to His purpose."],
+  "1CO": ["1 Corinthians 13:13", "And now these three remain: faith, hope, and love; but the greatest of these is love."],
+  "2CO": ["2 Corinthians 5:17", "Therefore if anyone is in Christ, he is a new creation. The old has passed away. Behold, the new has come!"],
+  "GAL": ["Galatians 5:22–23", "But the fruit of the Spirit is love, joy, peace, patience, kindness, goodness, faithfulness, gentleness, and self-control. Against such things there is no law."],
+  "EPH": ["Ephesians 2:8–9", "For it is by grace you have been saved through faith, and this not from yourselves; it is the gift of God, not by works, so that no one can boast."],
+  "PHP": ["Philippians 4:13", "I can do all things through Christ who gives me strength."],
+  "COL": ["Colossians 3:23", "Whatever you do, work at it with your whole being, for the Lord and not for men."],
+  "1TH": ["1 Thessalonians 5:16–18", "Rejoice at all times. Pray without ceasing. Give thanks in every circumstance, for this is God’s will for you in Christ Jesus."],
+  "2TH": ["2 Thessalonians 3:3", "But the Lord is faithful, and He will strengthen you and guard you from the evil one."],
+  "1TI": ["1 Timothy 4:12", "Let no one despise your youth, but set an example for the believers in speech, in conduct, in love, in faith, in purity."],
+  "2TI": ["2 Timothy 1:7", "For God has not given us a spirit of fear, but of power, love, and self-control."],
+  "TIT": ["Titus 3:5", "He saved us, not by the righteous deeds we had done, but according to His mercy, through the washing of new birth and renewal by the Holy Spirit."],
+  "PHM": ["Philemon 6", "I pray that your partnership in the faith may become effective as you fully acknowledge every good thing that is ours in Christ."],
+  "HEB": ["Hebrews 11:1", "Now faith is the assurance of what we hope for and the certainty of what we do not see."],
+  "JAS": ["James 1:5", "Now if any of you lacks wisdom, he should ask God, who gives generously to all without finding fault, and it will be given to him."],
+  "1PE": ["1 Peter 5:7", "Cast all your anxiety on Him, because He cares for you."],
+  "2PE": ["2 Peter 3:9", "The Lord is not slow in keeping His promise as some understand slowness, but is patient with you, not wanting anyone to perish but everyone to come to repentance."],
+  "1JN": ["1 John 1:9", "If we confess our sins, He is faithful and just to forgive us our sins and to cleanse us from all unrighteousness."],
+  "2JN": ["2 John 6", "And this is love, that we walk according to His commandments. This is the very commandment you have heard from the beginning, that you must walk in love."],
+  "3JN": ["3 John 4", "I have no greater joy than to hear that my children are walking in the truth."],
+  "JUD": ["Jude 24–25", "Now to Him who is able to keep you from stumbling and to present you unblemished in His glorious presence, with great joy—to the only God our Savior be glory, majesty, dominion, and authority through Jesus Christ our Lord before all time, and now, and for all eternity. Amen."],
+  "REV": ["Revelation 21:4", "He will wipe away every tear from their eyes, and there will be no more death or mourning or crying or pain, for the former things have passed away."],
+};
+
 // ---------- saved progress ----------
 const KEY = 'bible-track:v1';
 const state = { read: {}, palette: 'glass', version: '111', queue: [] };
@@ -122,7 +192,7 @@ const plural = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}
 // ---------- screens ----------
 const $ = s => document.querySelector(s);
 const view = $('#view');
-let celebrate = false, celebrateTimer;
+let celebrate = false, alsoFinished = '', celebrateTimer;
 
 function paint() {
   const p = pal(), r = document.documentElement.style;
@@ -219,8 +289,8 @@ function bookScreen(id) {
     const fresh = [id, ...GROUPS.map(g => g.id)].filter(x => isDone(x) && !was.includes(x));
     if (fresh.length) {
       hidePraise();
-      celebrate = true;
-      celebrateTimer = setTimeout(() => { location.hash = '#/share/' + fresh.at(-1); }, 550);
+      celebrate = true; alsoFinished = fresh.at(-1) === id ? '' : fresh.at(-1);
+      celebrateTimer = setTimeout(() => { location.hash = '#/share/' + id; }, 550);
     } else if (list.length > before.length) praise(b.shelf);
     else hidePraise();
     if (undoable) toast(`${b.name} cleared`, 'Undo', () => { state.read[id] = before; save(); if (location.hash === '#/book/' + id) refresh(); else route(); });
@@ -242,15 +312,15 @@ const lead = id => BOOKS[id] ? 'I finished the book of' : 'I finished';
 
 // Shown when a book or group is finished, and from a finished shelf.
 async function finishScreen(id) {
-  const party = celebrate; celebrate = false;
+  const party = celebrate, also = party ? alsoFinished : ''; celebrate = false;
   view.innerHTML = `<a class="back" href="#/">Back to bookshelf</a>
-    <div class="top"><h1>You read all of ${label(id)}</h1>${shareButton('Share this picture')}</div>
-    <img alt="" id="pic"${party ? ' class="new"' : ''}>${BOOKS[id] ? arrows(id) : ''}`;
+    <div class="top"><h1>You finished ${label(id)}</h1>${shareButton('Share this picture')}</div>
+    <img alt="" id="pic"${party ? ' class="new"' : ''}>${also ? `<div class="row"><a class="btn main" href="#/share/${also}">You also finished ${label(also)}</a></div>` : ''}${BOOKS[id] ? arrows(id) : ''}`;
   readyShare(id);
   const file = await picture; if (!$('#pic') || current !== id) return;
   const img = $('#pic'), url = URL.createObjectURL(file);
   img.onload = () => URL.revokeObjectURL(url);
-  img.alt = `${lead(id)} ${label(id)}`; img.src = url;
+  img.alt = `${lead(id)} ${label(id)}${BOOK_VERSES[id] ? '. ' + BOOK_VERSES[id][1] + ' ' + BOOK_VERSES[id][0] : ''}`; img.src = url;
 }
 
 // ---------- sharing: one button per page, and it shares that page ----------
@@ -342,6 +412,15 @@ function drawFinished(id) {
   if (big) {
     const shelves = SHELVES.filter(s => ids.includes(s.ids[0])), step = (floor - top) / shelves.length;
     shelves.forEach((s, i) => { const b = top + step * (i + 1); spineRow(x, s.ids.filter(i => ids.includes(i)), 84, b, 912, step - 24, colored, 270); x.fillStyle = fg; x.fillRect(80, b, 920, 7); });
+  } else if (BOOKS[id]) {
+    // One book on the shelf, with its verse beside it.
+    const tall = Math.min(floor - top, 620), [ref, text] = BOOK_VERSES[id];
+    spineRow(x, ids, 80, floor, 190, tall, () => ({ bg: fg, fg: contrast(fg, color) >= 4.5 ? color : on(fg), done: true }), 190);
+    let v = 58, rows; do { v -= 2; x.font = `500 ${v}px ${SANS}`; rows = wrap(x, text, 670); } while (v > 26 && rows.length * v * 1.28 > tall - 90);
+    x.fillStyle = fg; let vy = floor - 86 - (rows.length - 1) * v * 1.28;
+    for (const l of rows) { x.fillText(l, 320, vy); vy += v * 1.28; }
+    x.font = `800 40px ${SANS}`; x.fillText(ref, 320, floor - 24);
+    x.fillRect(80, floor, 920, 12);
   } else {
     spineRow(x, ids, 90, floor, 900, Math.min(floor - top, ids.length > 1 ? 560 : 620), () => ({ bg: fg, fg: contrast(fg, color) >= 4.5 ? color : on(fg), done: true }), 190, true);
     x.fillStyle = fg; x.fillRect(80, floor, 920, 12);
@@ -382,7 +461,7 @@ function settingsScreen() {
     <div class="row"><button id="out">Save a backup</button><button id="in">Restore a backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
     <h2>Tell a friend</h2><p>They’ll get their own bookshelf. Nobody can see your reading unless you share a picture.</p>
     <div class="row"><button id="tell">Share the app link</button></div>
-    <h2>About the verses</h2><p>The verses that appear when you mark a chapter are from the Berean Standard Bible.</p>
+    <h2>About the verses</h2><p>The verses that appear when you mark a chapter or finish a book are from the Berean Standard Bible.</p>
     <h2>Start over</h2><p>This clears every chapter you’ve marked on this device.</p>
     <div class="row"><button id="wipe">Clear all my reading</button></div>`;
   view.querySelector('.pals').onclick = e => {
