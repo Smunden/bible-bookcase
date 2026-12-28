@@ -1,0 +1,342 @@
+'use strict';
+/* Bible Track. No Bible text lives here: only book names and chapter counts. */
+
+// ---------- books ----------
+const BOOKS = {};
+const SHELVES = [
+  ['Law', 'GEN Genesis 50|EXO Exodus 40|LEV Leviticus 27|NUM Numbers 36|DEU Deuteronomy 34'],
+  ['History', 'JOS Joshua 24|JDG Judges 21|RUT Ruth 4|1SA 1 Samuel 31|2SA 2 Samuel 24|1KI 1 Kings 22|2KI 2 Kings 25|1CH 1 Chronicles 29|2CH 2 Chronicles 36|EZR Ezra 10|NEH Nehemiah 13|EST Esther 10'],
+  ['Poetry and wisdom', 'JOB Job 42|PSA Psalms 150|PRO Proverbs 31|ECC Ecclesiastes 12|SNG Song of Songs 8'],
+  ['Major prophets', 'ISA Isaiah 66|JER Jeremiah 52|LAM Lamentations 5|EZK Ezekiel 48|DAN Daniel 12'],
+  ['Minor prophets', 'HOS Hosea 14|JOL Joel 3|AMO Amos 9|OBA Obadiah 1|JON Jonah 4|MIC Micah 7|NAM Nahum 3|HAB Habakkuk 3|ZEP Zephaniah 3|HAG Haggai 2|ZEC Zechariah 14|MAL Malachi 4'],
+  ['Gospels and Acts', 'MAT Matthew 28|MRK Mark 16|LUK Luke 24|JHN John 21|ACT Acts 28'],
+  ['Paul’s letters', 'ROM Romans 16|1CO 1 Corinthians 16|2CO 2 Corinthians 13|GAL Galatians 6|EPH Ephesians 6|PHP Philippians 4|COL Colossians 4|1TH 1 Thessalonians 5|2TH 2 Thessalonians 3|1TI 1 Timothy 6|2TI 2 Timothy 4|TIT Titus 3|PHM Philemon 1'],
+  ['General letters and Revelation', 'HEB Hebrews 13|JAS James 5|1PE 1 Peter 5|2PE 2 Peter 3|1JN 1 John 5|2JN 2 John 1|3JN 3 John 1|JUD Jude 1|REV Revelation 22'],
+].map(([name, s], shelf) => ({ name, ids: s.split('|').map(x => {
+  const m = x.match(/^(\S+) (.+) (\d+)$/);
+  BOOKS[m[1]] = { id: m[1], name: m[2], n: +m[3], shelf };
+  return m[1];
+}) }));
+const ALL = Object.keys(BOOKS);
+const at = i => SHELVES[i].ids;
+// Smallest to largest: finishing a chapter celebrates the largest one it completes.
+const GROUPS = [
+  { id: 'law', name: 'the Law', ids: at(0) },
+  { id: 'history', name: 'the Old Testament history books', ids: at(1) },
+  { id: 'poetry', name: 'the poetry and wisdom books', ids: at(2) },
+  { id: 'major', name: 'the major prophets', ids: at(3) },
+  { id: 'minor', name: 'the minor prophets', ids: at(4) },
+  { id: 'gospels', name: 'the Gospels', ids: at(5).slice(0, 4) },
+  { id: 'paul', name: 'Paul’s letters', ids: at(6) },
+  { id: 'general', name: 'the general letters', ids: at(7).slice(0, 8) },
+  { id: 'prophets', name: 'the prophets', ids: [...at(3), ...at(4)] },
+  { id: 'nt', name: 'the New Testament', ids: [5, 6, 7].flatMap(at) },
+  { id: 'ot', name: 'the Old Testament', ids: [0, 1, 2, 3, 4].flatMap(at) },
+  { id: 'bible', name: 'the Bible', ids: ALL },
+];
+const TOTAL = ALL.reduce((s, b) => s + BOOKS[b].n, 0);
+
+// ---------- colors: one per shelf ----------
+const PALETTES = {
+  glass:   ['Stained glass', '#EEF1F7', '#1B2340', '#2447B5 #B3203F #E9A21B #0E7C5A #6B3FA0 #1590A6 #D9527E #DB6524'],
+  galilee: ['Galilee', '#E6F1F3', '#0F3440', '#0B5C7A #2E7D78 #D9B65C #3C6FA8 #58B0BF #16425B #7FC2B0 #1A7894'],
+  garden:  ['Garden', '#EDF3E6', '#22361F', '#3F7D3A #D96B8A #E6B93C #5A9C82 #A94F72 #8DB046 #2D5F4C #C98A3A'],
+  wild:    ['Wildflowers', '#F6EEF6', '#3D2447', '#7C4DA0 #E58AA8 #5C6FC2 #F0B64D #C25B9E #4E9C8E #9A82D1 #A83E6C'],
+  sunrise: ['Sunrise', '#FDEBE8', '#4A1F2E', '#8E3B6F #E4572E #F5BE41 #C73E5C #F29335 #5D3A74 #EE7A7A #B5483A'],
+  night:   ['Night sky', '#141B34', '#E9ECFA', '#F3C969 #7EA8F0 #B79CEB #6FD0C5 #F090A8 #F5A66B #9AD48A #D4D9F2'],
+  pastel:  ['Pastels', '#F8F8FC', '#3A3D55', '#F4A9B8 #9FD3E8 #F5E08A #A8DDB5 #DDB4E6 #F7C59F #B5B9EE #F2A890'],
+  ink:     ['One color', '#FFFFFF', '#1E2A3A', '#2C4A6E #2C4A6E #2C4A6E #2C4A6E #2C4A6E #2C4A6E #2C4A6E #2C4A6E'],
+};
+const VERSIONS = [['111', 'NIV'], ['59', 'ESV'], ['1', 'KJV'], ['114', 'NKJV'], ['116', 'NLT'], ['1713', 'CSB']];
+
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => '#' + rgb(a).map((v, i) => Math.round(v * t + rgb(b)[i] * (1 - t)).toString(16).padStart(2, '0')).join('');
+const lum = h => rgb(h).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const on = c => contrast(c, '#FFFFFF') >= contrast(c, '#10162B') ? '#FFFFFF' : '#10162B';
+const pal = () => { const [name, bg, ink, c] = PALETTES[state.palette]; return { name, bg, ink, colors: c.split(' ') }; };
+const shades = shelf => { const p = pal(), c = p.colors[shelf]; return { tint: mix(c, p.bg, .16), part: mix(c, p.bg, .42), full: c, on: on(c) }; };
+const vars = shelf => { const s = shades(shelf); return `--tint:${s.tint};--part:${s.part};--full:${s.full};--on:${s.on}`; };
+
+// ---------- saved progress ----------
+const KEY = 'bible-track:v1';
+const state = { read: {}, palette: 'glass', version: '111' };
+function clean(raw) {
+  const out = {};
+  for (const id of ALL) {
+    const list = raw && raw[id];
+    if (!Array.isArray(list)) continue;
+    const ok = [...new Set(list)].filter(c => Number.isInteger(c) && c >= 1 && c <= BOOKS[id].n).sort((a, b) => a - b);
+    if (ok.length) out[id] = ok;
+  }
+  return out;
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY)) || {};
+    state.read = clean(s.read);
+    if (PALETTES[s.palette]) state.palette = s.palette;
+    if (VERSIONS.some(v => v[0] === s.version)) state.version = s.version;
+  } catch (e) { /* first visit, or storage is off */ }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { toast('This browser isn’t saving your reading. Turn off private browsing and try again.'); }
+}
+const got = id => (state.read[id] || []).length;
+const done = id => got(id) === BOOKS[id].n;
+const allDone = ids => ids.every(done);
+const chaptersRead = () => ALL.reduce((s, b) => s + got(b), 0);
+const booksRead = () => ALL.filter(done).length;
+const plural = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
+
+// ---------- screens ----------
+const $ = s => document.querySelector(s);
+const view = $('#view');
+let celebrate = false, renderNo = 0, celebrateTimer;
+
+function paint() {
+  const p = pal(), r = document.documentElement.style;
+  r.setProperty('--bg', p.bg); r.setProperty('--ink', p.ink);
+  r.setProperty('--line', mix(p.ink, p.bg, .3)); r.setProperty('--quiet', mix(p.ink, p.bg, .78));
+  $('meta[name=theme-color]').content = p.bg;
+  r.colorScheme = lum(p.bg) < .2 ? 'dark' : 'light';
+}
+const spineHeight = id => 122 + (ALL.indexOf(id) * 7 % 4) * 4;
+const grow = id => 1 + Math.min(BOOKS[id].n, 80) / 45;
+
+function shelfScreen() {
+  const n = chaptersRead();
+  view.innerHTML = `<h1>Bible Track</h1>
+    <p>${n ? `<b>${booksRead()} of 66 books</b> finished, ${n.toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters read` : 'Read every word, in any order, at any pace. Tap a book, then tap each chapter you’ve read.'}</p>
+    <div class="shelves">${SHELVES.map((s, i) => `<section style="${vars(i)}" aria-label="${s.name}">
+      <div class="books">${s.ids.map(id => {
+        const b = BOOKS[id], d = done(id);
+        return `<a class="spine${d ? ' done' : ''}" href="#/book/${id}" style="flex-grow:${grow(id).toFixed(2)};height:${spineHeight(id)}px" aria-label="${b.name}, ${d ? 'finished' : `${got(id)} of ${b.n} chapters read`}">${d ? '' : `<i style="height:${got(id) / b.n * 100}%"></i>`}<span>${b.name}</span></a>`;
+      }).join('')}</div>
+      <div class="lip"><b>${s.name}</b><span>${s.ids.filter(done).length} of ${s.ids.length}</span></div></section>`).join('')}</div>`;
+}
+
+const yvLink = (id, c) => `https://www.bible.com/bible/${state.version}/${id}.${c}.${VERSIONS.find(v => v[0] === state.version)[1]}`;
+
+function bookScreen(id) {
+  const b = BOOKS[id];
+  view.innerHTML = `<a class="back" href="#/">Back to bookshelf</a>
+    <div style="${vars(b.shelf)}">
+    <div class="head"><h1>${b.name}</h1><p id="count"></p></div>
+    <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => `<button class="ch" data-c="${i + 1}" aria-label="Chapter ${i + 1}">${i + 1}</button>`).join('')}</div>
+    <div class="yv"><label for="yvc">Read in the YouVersion Bible app</label>
+      <select id="yvc">${Array.from({ length: b.n }, (_, i) => `<option value="${i + 1}">${id === 'PSA' ? 'Psalm' : 'Chapter'} ${i + 1}</option>`).join('')}</select>
+      <a class="btn main" id="yv" target="_blank" rel="noopener">Open in YouVersion</a></div>
+    <div class="row"><button id="whole"></button><a class="btn" id="sharebook" href="#/share/${id}">Share ${b.name}</a></div></div>`;
+  const sel = $('#yvc'), link = () => { $('#yv').href = yvLink(id, sel.value); };
+  const refresh = () => {
+    const read = new Set(state.read[id] || []);
+    view.querySelectorAll('.ch').forEach(x => x.setAttribute('aria-pressed', read.has(+x.dataset.c)));
+    $('#count').textContent = done(id) ? `You’ve read ${b.n === 1 ? 'the whole book' : `all ${b.n} chapters`}` : `${read.size} of ${plural(b.n, 'chapter')} read`;
+    $('#whole').textContent = done(id) ? 'Clear this book' : 'Mark the whole book read';
+    $('#sharebook').hidden = !done(id); $('#sharebook').style.display = done(id) ? '' : 'none';
+    let next = 1; while (read.has(next) && next < b.n) next++;
+    sel.value = read.has(next) ? 1 : next; link();
+  };
+  const change = (list, undoable) => {
+    clearTimeout(celebrateTimer);
+    const before = state.read[id] || [], was = [id, ...GROUPS.map(g => g.id)].filter(isDone);
+    if (list.length) state.read[id] = list; else delete state.read[id];
+    save(); refresh();
+    const fresh = [id, ...GROUPS.map(g => g.id)].filter(x => isDone(x) && !was.includes(x));
+    if (fresh.length) {
+      celebrate = true;
+      celebrateTimer = setTimeout(() => { location.hash = '#/share/' + fresh.at(-1); }, 550);
+    } else if (undoable) toast(`${b.name} cleared`, 'Undo', () => { state.read[id] = before; save(); if (location.hash === '#/book/' + id) refresh(); else route(); });
+  };
+  view.querySelector('.grid').onclick = e => {
+    const c = +(e.target.closest('.ch') || { dataset: {} }).dataset.c; if (!c) return;
+    const s = new Set(state.read[id] || []); s.has(c) ? s.delete(c) : s.add(c);
+    change([...s].sort((x, y) => x - y));
+  };
+  $('#whole').onclick = () => done(id) ? change([], true) : change(Array.from({ length: b.n }, (_, i) => i + 1));
+  sel.onchange = link; refresh();
+}
+
+const group = id => GROUPS.find(g => g.id === id);
+const isDone = id => BOOKS[id] ? done(id) : !!group(id) && allDone(group(id).ids);
+const label = id => BOOKS[id] ? BOOKS[id].name : group(id).name;
+
+async function shareScreen(id) {
+  const me = ++renderNo;
+  if (id && !isDone(id)) id = '';
+  const party = celebrate && id; celebrate = false;
+  const books = ALL.filter(done), groups = GROUPS.filter(g => allDone(g.ids));
+  const opt = x => `<option value="${x}"${x === id ? ' selected' : ''}>You read all of ${label(x)}</option>`;
+  view.innerHTML = `<h1>${party ? `You read all of ${label(id)}` : 'Share'}</h1>
+    <div class="sharebox"><img alt="" id="pic"${party ? ' class="new"' : ''}>
+      <div class="sharebox" style="margin:0;grid-template-columns:1fr;width:100%">
+      <div class="row"><button class="btn main" id="go" disabled>Share picture</button><button id="dl" disabled>Save picture</button></div>
+      <label for="which">${books.length ? 'Choose a picture' : 'Finish a book and you’ll have more pictures to share here.'}</label>
+      <select id="which" class="pick"${books.length ? '' : ' hidden'}><option value="">My whole bookshelf</option>${groups.slice().reverse().map(g => opt(g.id)).join('')}${books.map(opt).join('')}</select>
+      ${party ? `<a class="btn" href="#/">Back to bookshelf</a>` : ''}</div></div>`;
+  $('#which').onchange = e => { location.hash = '#/share' + (e.target.value ? '/' + e.target.value : ''); };
+  try { await Promise.all(['800 40px "Alegreya"', '800 40px "Alegreya Sans"', '500 40px "Alegreya Sans"'].map(f => document.fonts.load(f))); } catch (e) { /* falls back to system fonts */ }
+  if (me !== renderNo) return;
+  const canvas = id ? drawFinished(id) : drawShelves();
+  const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+  if (me !== renderNo || !$('#pic')) return;
+  const url = URL.createObjectURL(blob), img = $('#pic');
+  img.onload = () => setTimeout(() => URL.revokeObjectURL(url), 60000);
+  img.src = url;
+  img.alt = id ? `You read all of ${label(id)}` : `Bookshelf showing ${booksRead()} of 66 books finished`;
+  const file = new File([blob], `bible-track-${id ? label(id).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'bookshelf'}.png`, { type: 'image/png' });
+  const download = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); };
+  const canShare = navigator.canShare && navigator.canShare({ files: [file] });
+  $('#dl').disabled = false; $('#dl').onclick = download;
+  if (canShare) {
+    $('#go').disabled = false;
+    $('#go').onclick = () => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') { download(); toast('Sharing didn’t open, so the picture was saved instead.'); } });
+  } else $('#go').remove();
+}
+
+// ---------- pictures ----------
+const SERIF = '"Alegreya",Georgia,serif', SANS = '"Alegreya Sans",sans-serif';
+function sheet(w, h, bg) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, w, h); x.textBaseline = 'alphabetic';
+  return [c, x];
+}
+function spineRow(x, ids, left, base, width, height, look, maxW, center) {
+  const gap = 5, sum = ids.reduce((s, i) => s + grow(i), 0), room = width - gap * (ids.length - 1);
+  const ws = ids.map(i => Math.min(maxW, grow(i) / sum * room));
+  let px = left + (center ? (width - ws.reduce((a, b) => a + b, 0) - gap * (ids.length - 1)) / 2 : 0);
+  ids.forEach((id, k) => {
+    const w = ws[k], h = height * spineHeight(id) / 134, L = look(id);
+    x.save();
+    x.beginPath(); x.roundRect ? x.roundRect(px, base - h, w, h, [6, 6, 0, 0]) : x.rect(px, base - h, w, h); x.clip();
+    x.fillStyle = L.bg; x.fillRect(px, base - h, w, h);
+    if (L.part) { x.fillStyle = L.part; x.fillRect(px, base - h * L.frac, w, h * L.frac); }
+    x.fillStyle = L.fg;
+    if (L.done) { x.globalAlpha = .75; x.fillRect(px, base - h + h * .045, w, Math.max(3, h * .015)); x.fillRect(px, base - h * .06, w, Math.max(3, h * .015)); x.globalAlpha = 1; }
+    let size = Math.min(w * .72, height * .19);
+    const font = () => { x.font = `${L.done ? 800 : 500} ${size}px ${SANS}`; };
+    font(); const tw = x.measureText(BOOKS[id].name).width; if (tw > h * .82) { size *= h * .82 / tw; font(); }
+    x.translate(px + w / 2, base - h / 2); x.rotate(Math.PI / 2); x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(BOOKS[id].name, 0, size * .04);
+    x.restore(); px += w + gap;
+  });
+}
+const colored = id => { const s = shades(BOOKS[id].shelf), d = done(id); return { bg: d ? s.full : s.tint, fg: d ? s.on : pal().ink, part: d ? '' : s.part, frac: got(id) / BOOKS[id].n, done: d }; };
+const address = () => /^https?:$/.test(location.protocol) ? (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '') : 'Bible Track';
+
+function drawShelves() {
+  const p = pal(), [c, x] = sheet(1080, 1920, p.bg), n = booksRead();
+  x.fillStyle = p.ink; x.font = `800 88px ${SERIF}`;
+  x.fillText(n === 66 ? 'All 66 books' : `${n} of 66 books`, 60, 138);
+  x.font = `500 40px ${SANS}`;
+  x.fillText(`${chaptersRead().toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters of the Bible read`, 60, 196);
+  SHELVES.forEach((s, i) => {
+    const base = 390 + i * 197;
+    spineRow(x, s.ids, 64, base, 952, 160, colored, 270);
+    x.fillStyle = p.ink; x.fillRect(60, base, 960, 9);
+  });
+  x.textAlign = 'center'; x.font = `500 32px ${SANS}`; x.fillText(address(), 540, 1862);
+  return c;
+}
+function wrap(x, text, width) {
+  const lines = ['']; for (const w of text.split(' ')) { const t = (lines.at(-1) + ' ' + w).trim(); if (lines.at(-1) && x.measureText(t).width > width) lines.push(w); else lines[lines.length - 1] = t; } return lines;
+}
+function drawFinished(id) {
+  const p = pal(), ids = BOOKS[id] ? [id] : group(id).ids, big = ids.length > 13;
+  const color = p.colors[BOOKS[ids[0]].shelf], bg = big ? p.bg : color, fg = big ? p.ink : on(color);
+  const [c, x] = sheet(1080, 1350, bg);
+  x.fillStyle = fg; x.font = `500 58px ${SANS}`; x.fillText('You read all of', 80, 150);
+  let size = 170, lines; const name = label(id).replace(/^(\d) /, "$1\u00a0"), maxLines = big ? 2 : 3, maxH = big ? 230 : 340;
+  do { size -= 4; x.font = `800 ${size}px ${SERIF}`; lines = wrap(x, name, 920); }
+  while (size > 50 && (lines.length > maxLines || lines.length * size > maxH || lines.some(l => x.measureText(l).width > 920)));
+  let y = 150 + size * .98; for (const l of lines) { x.fillText(l, 74, y); y += size; }
+  const ch = ids.reduce((s, b) => s + BOOKS[b].n, 0);
+  x.font = `500 44px ${SANS}`; x.fillText(ids.length > 1 ? `${ids.length} books, ${plural(ch, 'chapter')}` : plural(ch, 'chapter'), 80, y - size + 84);
+  const top = y - size + 130, floor = 1225;
+  if (big) {
+    const shelves = SHELVES.filter(s => ids.includes(s.ids[0])), step = (floor - top) / shelves.length;
+    shelves.forEach((s, i) => { const b = top + step * (i + 1); spineRow(x, s.ids.filter(i => ids.includes(i)), 84, b, 912, step - 24, colored, 270); x.fillStyle = fg; x.fillRect(80, b, 920, 7); });
+  } else {
+    spineRow(x, ids, 90, floor, 900, Math.min(floor - top, ids.length > 1 ? 560 : 620), () => ({ bg: fg, fg: contrast(fg, color) >= 4.5 ? color : on(fg), done: true }), 190, true);
+    x.fillStyle = fg; x.fillRect(80, floor, 920, 12);
+  }
+  x.fillStyle = fg; x.textAlign = 'center'; x.font = `500 32px ${SANS}`; x.fillText(address(), 540, 1300);
+  return c;
+}
+
+// ---------- settings ----------
+function settingsScreen() {
+  view.innerHTML = `<h1>Settings</h1>
+    <h2>Colors</h2><div class="pals">${Object.entries(PALETTES).map(([k, [name, bg, ink, c]]) => `<button class="pal" data-p="${k}" aria-pressed="${k === state.palette}" style="background:${bg};color:${ink}"><div>${c.split(' ').map((h, i) => `<i style="background:${h};height:${72 + i * 5 % 4 * 9}%"></i>`).join('')}</div>${name}</button>`).join('')}</div>
+    <h2>Bible translation</h2><p id="vl">YouVersion links open in this translation.</p>
+    <div class="row"><select id="ver" aria-labelledby="vl">${VERSIONS.map(([v, n]) => `<option value="${v}"${v === state.version ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+    <h2>Put it on your phone</h2><p>On iPhone, open this page in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome, tap the menu, then Add to Home screen. Do this before you start marking chapters, because the Home Screen copy can keep its own separate progress.</p>
+    <h2>Backup</h2><p>Your reading is saved only on this device. Save a backup file now and then, or use one to move to a new phone. Restoring adds the backup’s chapters to what’s already here.</p>
+    <div class="row"><button id="out">Save a backup</button><button id="in">Restore a backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+    <h2>Tell a friend</h2><p>They’ll get their own bookshelf. Nobody can see your reading unless you share a picture.</p>
+    <div class="row"><button id="tell">Share the app link</button></div>
+    <h2>Start over</h2><p>This clears every chapter you’ve marked on this device.</p>
+    <div class="row"><button id="wipe">Clear all my reading</button></div>`;
+  view.querySelector('.pals').onclick = e => {
+    const b = e.target.closest('.pal'); if (!b) return;
+    state.palette = b.dataset.p; save(); paint();
+    view.querySelectorAll('.pal').forEach(x => x.setAttribute('aria-pressed', x === b));
+  };
+  $('#ver').onchange = e => { state.version = e.target.value; save(); };
+  $('#out').onclick = async () => {
+    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, palette: state.palette, version: state.version })], 'bible-track-backup.json', { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+    toast('Backup saved to your downloads');
+  };
+  $('#in').onclick = () => $('#file').click();
+  $('#file').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    e.target.value = '';
+    try {
+      const d = JSON.parse(await f.text()); if (d.app !== 'bible-track') throw 0;
+      const add = clean(d.read), old = chaptersRead();
+      for (const id in add) state.read[id] = [...new Set([...(state.read[id] || []), ...add[id]])].sort((a, b) => a - b);
+      save(); toast(`Backup restored, ${plural(chaptersRead() - old, 'chapter')} added`);
+    } catch (err) { toast('That file isn’t a Bible Track backup. Choose the file named bible-track-backup.'); }
+  };
+  $('#tell').onclick = () => {
+    const url = location.href.split('#')[0];
+    if (navigator.share) navigator.share({ title: 'Bible Track', url }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast(url));
+    else toast(url);
+  };
+  $('#wipe').onclick = () => {
+    if (!chaptersRead()) return toast('There’s nothing marked yet');
+    const old = state.read; state.read = {}; save();
+    toast('All reading cleared', 'Undo', () => { state.read = old; save(); route(); });
+  };
+}
+
+let toastTimer;
+function toast(msg, action, fn) {
+  const t = $('#toast'); t.textContent = ''; const s = document.createElement('span'); s.textContent = msg; t.append(s);
+  if (action) { const b = document.createElement('button'); b.textContent = action; b.onclick = () => { t.classList.remove('on'); fn(); }; t.append(b); }
+  t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), action ? 10000 : 4500);
+}
+
+// ---------- moving around ----------
+let shelfScroll = 0, last = '';
+addEventListener('scroll', () => { if (last === 'shelf') shelfScroll = scrollY; }, { passive: true });
+function route() {
+  clearTimeout(celebrateTimer); renderNo++;
+  const [, page, id] = location.hash.split('/');
+  last = '';
+  if (page === 'book' && BOOKS[id]) bookScreen(id);
+  else if (page === 'share') shareScreen(id);
+  else if (page === 'settings') settingsScreen();
+  else { shelfScreen(); last = 'shelf'; }
+  document.querySelectorAll('nav a').forEach((a, i) => { const here = i === (page === 'share' ? 1 : page === 'settings' ? 2 : 0); here ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  scrollTo(0, last ? shelfScroll : 0);
+}
+addEventListener('hashchange', () => { route(); view.focus({ preventScroll: true }); });
+addEventListener('storage', e => { if (e.key === KEY) { load(); paint(); route(); } });
+load(); paint(); route();
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
