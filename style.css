@@ -43,13 +43,13 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 .yv label{flex-basis:100%}
 
 /* share */
-.sharebox{display:grid;gap:18px;margin-top:16px;justify-items:start}
-.sharebox img{display:block;width:100%;max-width:380px;border-radius:6px;border:1px solid var(--line)}
-.sharebox img.new{animation:pop .45s cubic-bezier(.2,.9,.3,1.2)}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.share{flex:none;width:44px;min-height:44px;padding:0;border:0;margin:-4px -8px 0 0}
+.lipshare{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:inherit;font-size:16px;font-weight:800;text-underline-offset:4px}
+.lipshare svg{width:18px;height:18px}
+#pic{display:block;width:100%;max-width:440px;margin-top:18px;border-radius:6px;border:1px solid var(--line)}
+#pic.new{animation:pop .45s cubic-bezier(.2,.9,.3,1.2)}
 @keyframes pop{from{transform:scale(.86);opacity:0}}
-.sharebox .row{margin:0}
-@media(min-width:820px){.sharebox{grid-template-columns:380px 1fr}}
-.pick{width:100%;max-width:380px}
 
 /* settings */
 .pals{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px}

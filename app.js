@@ -93,7 +93,7 @@ const plural = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}
 // ---------- screens ----------
 const $ = s => document.querySelector(s);
 const view = $('#view');
-let celebrate = false, renderNo = 0, celebrateTimer;
+let celebrate = false, celebrateTimer;
 
 function paint() {
   const p = pal(), r = document.documentElement.style;
@@ -107,14 +107,15 @@ const grow = id => 1 + Math.min(BOOKS[id].n, 80) / 45;
 
 function shelfScreen() {
   const n = chaptersRead();
-  view.innerHTML = `<h1>Bible Track</h1>
+  view.innerHTML = `<div class="top"><h1>Bible Track</h1>${shareButton('Share my bookshelf')}</div>
     <p>${n ? `<b>${booksRead()} of 66 books</b> finished, ${n.toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters read` : 'Read every word, in any order, at any pace. Tap a book, then tap each chapter you’ve read.'}</p>
     <div class="shelves">${SHELVES.map((s, i) => `<section style="${vars(i)}" aria-label="${s.name}">
       <div class="books">${s.ids.map(id => {
         const b = BOOKS[id], d = done(id);
         return `<a class="spine${d ? ' done' : ''}" href="#/book/${id}" style="flex-grow:${grow(id).toFixed(2)};height:${spineHeight(id)}px" aria-label="${b.name}, ${d ? 'finished' : `${got(id)} of ${b.n} chapters read`}">${d ? '' : `<i style="height:${got(id) / b.n * 100}%"></i>`}<span>${b.name}</span></a>`;
       }).join('')}</div>
-      <div class="lip"><b>${s.name}</b><span>${s.ids.filter(done).length} of ${s.ids.length}</span></div></section>`).join('')}</div>`;
+      <div class="lip"><b>${s.name}</b><span>${s.ids.filter(done).length} of ${s.ids.length}</span></div>${allDone(GROUPS[i].ids) ? `<a class="lipshare" href="#/share/${GROUPS[i].id}">${ICON}Share ${GROUPS[i].name}</a>` : ''}</section>`).join('')}</div>`;
+  readyShare('');
 }
 
 const yvLink = (id, c) => `https://www.bible.com/bible/${state.version}/${id}.${c}.${VERSIONS.find(v => v[0] === state.version)[1]}`;
@@ -123,21 +124,20 @@ function bookScreen(id) {
   const b = BOOKS[id];
   view.innerHTML = `<a class="back" href="#/">Back to bookshelf</a>
     <div style="${vars(b.shelf)}">
-    <div class="head"><h1>${b.name}</h1><p id="count"></p></div>
+    <div class="top"><div class="head"><h1>${b.name}</h1><p id="count"></p></div>${shareButton(`Share ${b.name}`)}</div>
     <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => `<button class="ch" data-c="${i + 1}" aria-label="Chapter ${i + 1}">${i + 1}</button>`).join('')}</div>
     <div class="yv"><label for="yvc">Read in the YouVersion Bible app</label>
       <select id="yvc">${Array.from({ length: b.n }, (_, i) => `<option value="${i + 1}">${id === 'PSA' ? 'Psalm' : 'Chapter'} ${i + 1}</option>`).join('')}</select>
       <a class="btn main" id="yv" target="_blank" rel="noopener">Open in YouVersion</a></div>
-    <div class="row"><button id="whole"></button><a class="btn" id="sharebook" href="#/share/${id}">Share ${b.name}</a></div></div>`;
+    <div class="row"><button id="whole"></button></div></div>`;
   const sel = $('#yvc'), link = () => { $('#yv').href = yvLink(id, sel.value); };
   const refresh = () => {
     const read = new Set(state.read[id] || []);
     view.querySelectorAll('.ch').forEach(x => x.setAttribute('aria-pressed', read.has(+x.dataset.c)));
     $('#count').textContent = done(id) ? `You’ve read ${b.n === 1 ? 'the whole book' : `all ${b.n} chapters`}` : `${read.size} of ${plural(b.n, 'chapter')} read`;
     $('#whole').textContent = done(id) ? 'Clear this book' : 'Mark the whole book read';
-    $('#sharebook').hidden = !done(id); $('#sharebook').style.display = done(id) ? '' : 'none';
     let next = 1; while (read.has(next) && next < b.n) next++;
-    sel.value = read.has(next) ? 1 : next; link();
+    sel.value = read.has(next) ? 1 : next; link(); readyShare(id);
   };
   const change = (list, undoable) => {
     clearTimeout(celebrateTimer);
@@ -165,38 +165,45 @@ const label = id => BOOKS[id] ? BOOKS[id].name : group(id).name;
 // Shared pictures speak as the reader: "I finished the book of Genesis", "I finished the Gospels".
 const lead = id => BOOKS[id] ? 'I finished the book of' : 'I finished';
 
-async function shareScreen(id) {
-  const me = ++renderNo;
-  if (id && !isDone(id)) id = '';
-  const party = celebrate && id; celebrate = false;
-  const books = ALL.filter(done), groups = GROUPS.filter(g => allDone(g.ids));
-  const opt = x => `<option value="${x}"${x === id ? ' selected' : ''}>${lead(x)} ${label(x)}</option>`;
-  view.innerHTML = `<h1>${party ? `You read all of ${label(id)}` : 'Share'}</h1>
-    <div class="sharebox"><img alt="" id="pic"${party ? ' class="new"' : ''}>
-      <div class="sharebox" style="margin:0;grid-template-columns:1fr;width:100%">
-      <div class="row"><button class="btn main" id="go" disabled>Share picture</button><button id="dl" disabled>Save picture</button></div>
-      <label for="which">${books.length ? 'Choose a picture' : 'Finish a book and you’ll have more pictures to share here.'}</label>
-      <select id="which" class="pick"${books.length ? '' : ' hidden'}><option value="">My whole bookshelf</option>${groups.slice().reverse().map(g => opt(g.id)).join('')}${books.map(opt).join('')}</select>
-      ${party ? `<a class="btn" href="#/">Back to bookshelf</a>` : ''}</div></div>`;
-  $('#which').onchange = e => { location.hash = '#/share' + (e.target.value ? '/' + e.target.value : ''); };
-  try { await Promise.all(['800 40px "Alegreya"', '800 40px "Alegreya Sans"', '500 40px "Alegreya Sans"'].map(f => document.fonts.load(f))); } catch (e) { /* falls back to system fonts */ }
-  if (me !== renderNo) return;
-  const canvas = id ? drawFinished(id) : drawShelves();
-  const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-  if (me !== renderNo || !$('#pic')) return;
-  const url = URL.createObjectURL(blob), img = $('#pic');
-  img.onload = () => setTimeout(() => URL.revokeObjectURL(url), 60000);
-  img.src = url;
-  img.alt = id ? `${lead(id)} ${label(id)}` : `Bookshelf showing ${booksRead()} of 66 books finished`;
-  const file = new File([blob], `bible-track-${id ? label(id).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'bookshelf'}.png`, { type: 'image/png' });
-  const download = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); };
-  const canShare = navigator.canShare && navigator.canShare({ files: [file] });
-  $('#dl').disabled = false; $('#dl').onclick = download;
-  if (canShare) {
-    $('#go').disabled = false;
-    $('#go').onclick = () => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') { download(); toast('Sharing didn’t open, so the picture was saved instead.'); } });
-  } else $('#go').remove();
+// Shown when a book or group is finished, and from a finished shelf.
+async function finishScreen(id) {
+  const party = celebrate; celebrate = false;
+  view.innerHTML = `<a class="back" href="#/">Back to bookshelf</a>
+    <div class="top"><h1>You read all of ${label(id)}</h1>${shareButton('Share this picture')}</div>
+    <img alt="" id="pic"${party ? ' class="new"' : ''}>`;
+  readyShare(id);
+  const file = await picture; if (!$('#pic') || current !== id) return;
+  const img = $('#pic'), url = URL.createObjectURL(file);
+  img.onload = () => URL.revokeObjectURL(url);
+  img.alt = `${lead(id)} ${label(id)}`; img.src = url;
 }
+
+// ---------- sharing: one button per page, and it shares that page ----------
+const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M7 11H5v10h14V11h-2"/></svg>';
+const shareButton = name => `<button class="share" aria-label="${name}" title="${name}">${ICON}</button>`;
+let picture = null, current = '', pictureTimer, startPicture = null;
+// The picture is made ahead of time, because phones only open the share menu right after a tap.
+function readyShare(id) {
+  clearTimeout(pictureTimer); current = id;
+  let begin; const wait = new Promise(r => { begin = r; });
+  picture = wait.then(() => makePicture(id)); picture.catch(() => {});
+  startPicture = begin; pictureTimer = setTimeout(begin, BOOKS[id] ? 200 : 0);
+}
+async function makePicture(id) {
+  try { await Promise.all(['800 40px "Alegreya"', '800 40px "Alegreya Sans"', '500 40px "Alegreya Sans"'].map(f => document.fonts.load(f))); } catch (e) { /* falls back to system fonts */ }
+  const canvas = !id ? drawShelves() : isDone(id) ? drawFinished(id) : drawProgress(id);
+  const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+  return new File([blob], `bible-track-${id ? label(id).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'bookshelf'}.png`, { type: 'image/png' });
+}
+async function sharePage() {
+  startPicture();
+  const file = await picture;
+  const keep = msg => { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); toast(msg); };
+  if (!(navigator.canShare && navigator.canShare({ files: [file] }))) return keep('Picture saved to your downloads');
+  try { await navigator.share({ files: [file] }); }
+  catch (e) { if (e.name !== 'AbortError' && e.name !== 'InvalidStateError') keep('Sharing didn’t open, so the picture was saved instead'); }
+}
+view.addEventListener('click', e => { if (e.target.closest('.share')) sharePage(); });
 
 // ---------- pictures ----------
 const SERIF = '"Alegreya",Georgia,serif', SANS = '"Alegreya Sans",sans-serif';
@@ -231,7 +238,7 @@ const address = () => /^https?:$/.test(location.protocol) ? (location.host + loc
 function drawShelves() {
   const p = pal(), [c, x] = sheet(1080, 1920, p.bg), n = booksRead();
   x.fillStyle = p.ink; x.font = `800 88px ${SERIF}`;
-  x.fillText(n === 66 ? 'All 66 books' : `${n} of 66 books`, 60, 138);
+  x.fillText(n === 66 ? 'All 66 books' : chaptersRead() ? `${n} of 66 books` : 'I’m reading the Bible', 60, 138);
   x.font = `500 40px ${SANS}`;
   x.fillText(`${chaptersRead().toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters of the Bible read`, 60, 196);
   SHELVES.forEach((s, i) => {
@@ -265,6 +272,27 @@ function drawFinished(id) {
     x.fillStyle = fg; x.fillRect(80, floor, 920, 12);
   }
   x.fillStyle = fg; x.textAlign = 'center'; x.font = `500 32px ${SANS}`; x.fillText(address(), 540, 1300);
+  return c;
+}
+
+// A book that's still in progress: its chapters, colored in as far as they've been read.
+function drawProgress(id) {
+  const p = pal(), b = BOOKS[id], k = shades(b.shelf), n = got(id), read = new Set(state.read[id] || []);
+  const [c, x] = sheet(1080, 1350, p.bg);
+  x.fillStyle = k.full; x.fillRect(0, 0, 1080, 28);
+  x.fillStyle = p.ink; x.font = `500 58px ${SANS}`; x.fillText(n ? 'I’m reading the book of' : 'I’m starting the book of', 80, 150);
+  let size = 154; do { size -= 4; x.font = `800 ${size}px ${SERIF}`; } while (x.measureText(b.name).width > 920);
+  x.fillText(b.name, 76, 158 + size);
+  x.font = `500 44px ${SANS}`; x.fillText(n ? `${n} of ${plural(b.n, 'chapter')} read` : plural(b.n, 'chapter'), 80, 238 + size);
+  const top = 296 + size, H = 1235 - top; let cell = 0, cols = 1;
+  for (let k2 = 1; k2 <= 15; k2++) { const w = Math.min(920 / k2, H / Math.ceil(b.n / k2), 190); if (w > cell) { cell = w; cols = k2; } }
+  const gap = Math.max(5, cell * .09); x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (let i = 0; i < b.n; i++) {
+    const w = cell - gap, l = 80 + i % cols * cell, t = top + Math.floor(i / cols) * cell, d = read.has(i + 1);
+    x.fillStyle = d ? k.full : k.tint; x.beginPath(); x.roundRect ? x.roundRect(l, t, w, w, w * .1) : x.rect(l, t, w, w); x.fill();
+    x.fillStyle = d ? k.on : p.ink; x.font = `${d ? 800 : 500} ${w * .42}px ${SANS}`; x.fillText(i + 1, l + w / 2, t + w * .53);
+  }
+  x.textBaseline = 'alphabetic'; x.fillStyle = p.ink; x.font = `500 32px ${SANS}`; x.fillText(address(), 540, 1300);
   return c;
 }
 
@@ -327,14 +355,14 @@ function toast(msg, action, fn) {
 let shelfScroll = 0, last = '';
 addEventListener('scroll', () => { if (last === 'shelf') shelfScroll = scrollY; }, { passive: true });
 function route() {
-  clearTimeout(celebrateTimer); renderNo++;
+  clearTimeout(celebrateTimer);
   const [, page, id] = location.hash.split('/');
   last = '';
   if (page === 'book' && BOOKS[id]) bookScreen(id);
-  else if (page === 'share') shareScreen(id);
+  else if (page === 'share' && isDone(id)) finishScreen(id);
   else if (page === 'settings') settingsScreen();
   else { shelfScreen(); last = 'shelf'; }
-  document.querySelectorAll('nav a').forEach((a, i) => { const here = i === (page === 'share' ? 1 : page === 'settings' ? 2 : 0); here ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  document.querySelectorAll('nav a').forEach((a, i) => { const here = i === (page === 'settings' ? 1 : 0); here ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   scrollTo(0, last ? shelfScroll : 0);
 }
 addEventListener('hashchange', () => { route(); view.focus({ preventScroll: true }); });
