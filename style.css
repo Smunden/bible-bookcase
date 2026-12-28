@@ -76,4 +76,10 @@ nav a:focus-visible{outline-color:var(--bg);outline-offset:-6px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));margin:auto;max-width:420px;background:var(--ink);color:var(--bg);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;min-height:52px;visibility:hidden}
 #toast.on{visibility:visible}
 #toast button{border:0;text-decoration:underline;text-underline-offset:4px;padding:10px 0}
-@media(prefers-reduced-motion:reduce){*{animation:none!important}.ch:active{transform:none}}
+#praise{position:fixed;left:12px;right:12px;bottom:calc(120px + env(safe-area-inset-bottom));margin:auto;max-width:480px;padding:14px 18px 12px;border-radius:8px;background:var(--full);color:var(--on);border:3px solid var(--bg);opacity:0;visibility:hidden;transform:translateY(16px);transition:opacity .3s,transform .3s,visibility 0s .3s;cursor:pointer}
+#praise.on{opacity:1;visibility:visible;transform:none;transition:opacity .2s,transform .25s}
+#praise b,#praise span,#praise i{display:block}
+#praise b{font:800 24px/1.2 "Alegreya",Georgia,serif}
+#praise span{margin:4px 0 6px;font-size:18px;line-height:1.35}
+#praise i{font-style:normal;font-weight:800;font-size:16px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.ch:active{transform:none}}

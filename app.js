@@ -1,5 +1,5 @@
 'use strict';
-/* Bible Track. No Bible text lives here: only book names and chapter counts. */
+/* Bible Track. The only Bible text here is the short list in VERSES; chapters open in YouVersion. */
 
 // ---------- books ----------
 const BOOKS = {};
@@ -58,9 +58,37 @@ const pal = () => { const [name, bg, ink, c] = PALETTES[state.palette]; return {
 const shades = shelf => { const p = pal(), c = p.colors[shelf]; return { tint: mix(c, p.bg, .16), part: mix(c, p.bg, .42), full: c, on: on(c) }; };
 const vars = shelf => { const s = shades(shelf); return `--tint:${s.tint};--part:${s.part};--full:${s.full};--on:${s.on}`; };
 
+// Shown after a chapter is marked. Berean Standard Bible, public domain.
+const VERSES = [
+  ["Joshua 1:8", "This Book of the Law must not depart from your mouth; meditate on it day and night, so that you may be careful to do everything written in it. For then you will prosper and succeed in all you do."],
+  ["Psalm 1:2", "But his delight is in the Law of the LORD, and on His law he meditates day and night."],
+  ["Psalm 19:7", "The Law of the LORD is perfect, reviving the soul; the testimony of the LORD is trustworthy, making wise the simple."],
+  ["Psalm 19:8", "The precepts of the LORD are right, bringing joy to the heart; the commandments of the LORD are radiant, giving light to the eyes."],
+  ["Psalm 119:11", "I have hidden Your word in my heart that I might not sin against You."],
+  ["Psalm 119:18", "Open my eyes that I may see wondrous things from Your law."],
+  ["Psalm 119:103", "How sweet are Your words to my taste—sweeter than honey in my mouth!"],
+  ["Psalm 119:105", "Your word is a lamp to my feet and a light to my path."],
+  ["Psalm 119:130", "The unfolding of Your words gives light; it informs the simple."],
+  ["Proverbs 30:5", "Every word of God is flawless; He is a shield to those who take refuge in Him."],
+  ["Isaiah 40:8", "The grass withers and the flowers fall, but the word of our God stands forever."],
+  ["Isaiah 55:11", "…so My word that proceeds from My mouth will not return to Me empty, but it will accomplish what I please, and it will prosper where I send it."],
+  ["Jeremiah 15:16", "Your words were found, and I ate them. Your words became my joy and my heart’s delight. For I bear Your name, O LORD God of Hosts."],
+  ["Matthew 4:4", "But Jesus answered, “It is written: ‘Man shall not live on bread alone, but on every word that comes from the mouth of God.’”"],
+  ["Romans 15:4", "For everything that was written in the past was written for our instruction, so that through endurance and the encouragement of the Scriptures, we might have hope."],
+  ["Hebrews 4:12", "For the word of God is living and active. Sharper than any double-edged sword, it pierces even to dividing soul and spirit, joints and marrow. It judges the thoughts and intentions of the heart."],
+  ["Isaiah 30:21", "And whether you turn to the right or to the left, your ears will hear this command behind you: “This is the way. Walk in it.”"],
+  ["Jeremiah 33:3", "Call to Me, and I will answer and show you great and unsearchable things you do not know."],
+  ["Luke 11:28", "But He replied, “Blessed rather are those who hear the word of God and obey it.”"],
+  ["John 10:27", "My sheep listen to My voice; I know them, and they follow Me."],
+  ["Romans 10:17", "Consequently, faith comes by hearing, and hearing by the word of Christ."],
+  ["James 1:22", "Be doers of the word, and not hearers only. Otherwise, you are deceiving yourselves."],
+  ["2 Timothy 3:16–17", "All Scripture is God-breathed and is useful for instruction, for conviction, for correction, and for training in righteousness, so that the man of God may be complete, fully equipped for every good work."],
+  ["John 8:31–32", "If you continue in My word, you are truly My disciples. Then you will know the truth, and the truth will set you free."],
+];
+
 // ---------- saved progress ----------
 const KEY = 'bible-track:v1';
-const state = { read: {}, palette: 'glass', version: '111' };
+const state = { read: {}, palette: 'glass', version: '111', queue: [] };
 function clean(raw) {
   const out = {};
   for (const id of ALL) {
@@ -75,6 +103,7 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY)) || {};
     state.read = clean(s.read);
+    if (Array.isArray(s.queue)) state.queue = s.queue.filter(i => VERSES[i]);
     if (PALETTES[s.palette]) state.palette = s.palette;
     if (VERSIONS.some(v => v[0] === s.version)) state.version = s.version;
   } catch (e) { /* first visit, or storage is off */ }
@@ -189,9 +218,12 @@ function bookScreen(id) {
     save(); refresh();
     const fresh = [id, ...GROUPS.map(g => g.id)].filter(x => isDone(x) && !was.includes(x));
     if (fresh.length) {
+      hidePraise();
       celebrate = true;
       celebrateTimer = setTimeout(() => { location.hash = '#/share/' + fresh.at(-1); }, 550);
-    } else if (undoable) toast(`${b.name} cleared`, 'Undo', () => { state.read[id] = before; save(); if (location.hash === '#/book/' + id) refresh(); else route(); });
+    } else if (list.length > before.length) praise(b.shelf);
+    else hidePraise();
+    if (undoable) toast(`${b.name} cleared`, 'Undo', () => { state.read[id] = before; save(); if (location.hash === '#/book/' + id) refresh(); else route(); });
   };
   view.querySelector('.grid').onclick = e => {
     const c = +(e.target.closest('.ch') || { dataset: {} }).dataset.c; if (!c) return;
@@ -350,6 +382,7 @@ function settingsScreen() {
     <div class="row"><button id="out">Save a backup</button><button id="in">Restore a backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
     <h2>Tell a friend</h2><p>They’ll get their own bookshelf. Nobody can see your reading unless you share a picture.</p>
     <div class="row"><button id="tell">Share the app link</button></div>
+    <h2>About the verses</h2><p>The verses that appear when you mark a chapter are from the Berean Standard Bible.</p>
     <h2>Start over</h2><p>This clears every chapter you’ve marked on this device.</p>
     <div class="row"><button id="wipe">Clear all my reading</button></div>`;
   view.querySelector('.pals').onclick = e => {
@@ -394,10 +427,35 @@ function toast(msg, action, fn) {
   t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), action ? 10000 : 4500);
 }
 
+// ---------- well done ----------
+// Verses come up in a shuffled order, and all of them are used before any repeats.
+let praiseTimer, praisedAt = 0;
+function praise(shelf) {
+  const box = $('#praise'), showing = box.classList.contains('on');
+  clearTimeout(praiseTimer);
+  // Marking several chapters quickly keeps the same verse up instead of flashing through them.
+  if (!showing || Date.now() - praisedAt > 2500) {
+    if (!state.queue.length) {
+      state.queue = VERSES.map((_, i) => i);
+      for (let i = state.queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [state.queue[i], state.queue[j]] = [state.queue[j], state.queue[i]]; }
+    }
+    const [ref, text] = VERSES[state.queue.pop()]; save();
+    box.style.cssText = vars(shelf);
+    box.innerHTML = '<b></b><span></span><i></i>';
+    box.children[0].textContent = 'Well done!'; box.children[1].textContent = text; box.children[2].textContent = ref;
+    praisedAt = Date.now();
+  }
+  $('#toast').classList.remove('on'); box.classList.add('on');
+  praiseTimer = setTimeout(hidePraise, 5000 + box.textContent.length * 35);
+}
+function hidePraise() { clearTimeout(praiseTimer); $('#praise').classList.remove('on'); }
+$('#praise').onclick = hidePraise;
+
 // ---------- moving around ----------
 let shelfScroll = 0, last = '';
 addEventListener('scroll', () => { if (last === 'shelf') shelfScroll = scrollY; }, { passive: true });
 function route() {
+  hidePraise();
   clearTimeout(celebrateTimer);
   const [, page, id] = location.hash.split('/');
   last = '';
