@@ -19,19 +19,35 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .back{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:800;text-underline-offset:4px;margin-bottom:4px}
 
-/* shelves */
-.shelves{margin-top:20px;display:grid;gap:18px 40px}
-@media(min-width:820px){.shelves{grid-template-columns:1fr 1fr}}
-.books{display:flex;align-items:flex-end;gap:2px;height:140px;border-bottom:7px solid var(--ink);padding:0 2px}
-.spine{position:relative;flex:1 1 0;min-width:0;max-width:78px;border-radius:3px 3px 0 0;overflow:hidden;text-decoration:none;color:var(--ink);background:var(--tint);display:flex;align-items:center;justify-content:center}
+/* bookshelf: always exactly one screen tall */
+.home main{height:100vh;height:100dvh;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(62px + env(safe-area-inset-bottom))}
+.home h1{font-size:28px}
+.home p{margin:0;font-size:17px;line-height:1.25}
+.shelves{flex:1;min-height:0;margin-top:8px;display:grid;grid-auto-rows:minmax(58px,1fr);gap:5px 40px}
+@media(min-width:700px){.shelves{grid-template-columns:1fr 1fr}}
+.shelves section{min-height:0;display:flex;flex-direction:column}
+.books{flex:1;min-height:0;display:flex;align-items:flex-end;gap:2px;border-bottom:4px solid var(--ink)}
+.spine{position:relative;flex:1 1 0;min-width:0;border-radius:3px 3px 0 0;overflow:hidden;text-decoration:none;color:var(--ink);background:var(--tint);display:flex;align-items:center;justify-content:center;touch-action:manipulation}
 .spine i{position:absolute;left:0;right:0;bottom:0;background:var(--part)}
-.spine span{position:relative;writing-mode:vertical-rl;white-space:nowrap;font-size:14.5px;line-height:1;font-weight:500}
+.spine span{position:relative;writing-mode:vertical-rl;white-space:nowrap;line-height:1;font-weight:500}
+.spine span.flat{writing-mode:horizontal-tb}
 .spine.done{background:var(--full);color:var(--on)}
 .spine.done span{font-weight:800}
 .spine.done::before,.spine.done::after{content:"";position:absolute;left:0;right:0;height:2px;background:currentColor;opacity:.75}
-.spine.done::before{top:6px}.spine.done::after{bottom:6px}
+.spine.done::before{top:2px}.spine.done::after{bottom:2px}
 .spine:focus-visible{outline-offset:-3px}
-.lip{display:flex;justify-content:space-between;gap:12px;font-size:16px;padding:4px 2px 0}
+.lip{display:flex;justify-content:space-between;gap:12px;font-size:14px;line-height:18px;padding:0 1px}
+@media(max-height:600px) and (max-width:699px){.lip{display:none}.shelves{grid-auto-rows:minmax(44px,1fr)}}
+
+/* next and previous book */
+.page{touch-action:pan-y}
+.inbook main{padding-bottom:calc(150px + env(safe-area-inset-bottom));overflow-x:clip}
+.turn{position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:8px;max-width:1080px;margin:auto;padding:0 8px;background:var(--bg);border-top:2px solid var(--line)}
+.turn button{border:0;min-height:52px;padding:8px;gap:4px}
+.fromright{animation:fromright .2s ease-out}.fromleft{animation:fromleft .2s ease-out}
+@keyframes fromright{from{transform:translateX(60px);opacity:0}}
+@keyframes fromleft{from{transform:translateX(-60px);opacity:0}}
+.inbook #toast{bottom:calc(122px + env(safe-area-inset-bottom))}
 
 /* chapters */
 .head{border-left:12px solid var(--full);padding-left:14px}
@@ -45,8 +61,9 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 /* share */
 .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .share{flex:none;width:44px;min-height:44px;padding:0;border:0;margin:-4px -8px 0 0}
-.lipshare{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:inherit;font-size:16px;font-weight:800;text-underline-offset:4px}
-.lipshare svg{width:18px;height:18px}
+.lipshare{position:relative;color:inherit;margin-left:8px}
+.lipshare::after{content:"";position:absolute;inset:-8px -6px -8px -14px}
+.lipshare svg{width:16px;height:16px;vertical-align:-2px}
 #pic{display:block;width:100%;max-width:440px;margin-top:18px;border-radius:6px;border:1px solid var(--line)}
 #pic.new{animation:pop .45s cubic-bezier(.2,.9,.3,1.2)}
 @keyframes pop{from{transform:scale(.86);opacity:0}}

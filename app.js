@@ -34,6 +34,8 @@ const GROUPS = [
   { id: 'ot', name: 'the Old Testament', ids: [0, 1, 2, 3, 4].flatMap(at) },
   { id: 'bible', name: 'the Bible', ids: ALL },
 ];
+// Shorter names for skinny spines on small screens. The full name is always on the book's own page.
+const SHORT = Object.fromEntries('JOS Josh|JDG Judg|1SA 1 Sam|2SA 2 Sam|1KI 1 Kgs|2KI 2 Kgs|1CH 1 Chr|2CH 2 Chr|NEH Neh|EST Esth|HOS Hos|OBA Obad|MIC Mic|NAM Nah|HAB Hab|ZEP Zeph|HAG Hag|ZEC Zech|MAL Mal|ROM Rom|1CO 1 Cor|2CO 2 Cor|GAL Gal|EPH Eph|PHP Phil|COL Col|1TH 1 Th|2TH 2 Th|1TI 1 Tim|2TI 2 Tim|PHM Phlm|HEB Heb|JAS Jas|1PE 1 Pet|2PE 2 Pet|1JN 1 Jn|2JN 2 Jn|3JN 3 Jn|REV Rev|GEN Gen|EXO Exod|LEV Lev|NUM Num|DEU Deut|PSA Ps|PRO Prov|ECC Eccl|SNG Song|ISA Isa|JER Jer|LAM Lam|EZK Ezek|DAN Dan|MAT Matt'.split('|').map(x => [x.slice(0, 3), x.slice(4)]));
 const TOTAL = ALL.reduce((s, b) => s + BOOKS[b].n, 0);
 
 // ---------- colors: one per shelf ----------
@@ -112,24 +114,74 @@ function shelfScreen() {
     <div class="shelves">${SHELVES.map((s, i) => `<section style="${vars(i)}" aria-label="${s.name}">
       <div class="books">${s.ids.map(id => {
         const b = BOOKS[id], d = done(id);
-        return `<a class="spine${d ? ' done' : ''}" href="#/book/${id}" style="flex-grow:${grow(id).toFixed(2)};height:${spineHeight(id)}px" aria-label="${b.name}, ${d ? 'finished' : `${got(id)} of ${b.n} chapters read`}">${d ? '' : `<i style="height:${got(id) / b.n * 100}%"></i>`}<span>${b.name}</span></a>`;
+        return `<a class="spine${d ? ' done' : ''}" href="#/book/${id}" style="flex-grow:${(1 + b.n / 600).toFixed(2)};height:${(94 + (spineHeight(id) - 122) / 2).toFixed(1)}%" aria-label="${b.name}, ${d ? 'finished' : `${got(id)} of ${b.n} chapters read`}">${d ? '' : `<i style="height:${got(id) / b.n * 100}%"></i>`}<span>${b.name}</span></a>`;
       }).join('')}</div>
-      <div class="lip"><b>${s.name}</b><span>${s.ids.filter(done).length} of ${s.ids.length}</span></div>${allDone(GROUPS[i].ids) ? `<a class="lipshare" href="#/share/${GROUPS[i].id}">${ICON}Share ${GROUPS[i].name}</a>` : ''}</section>`).join('')}</div>`;
-  readyShare('');
+      <div class="lip"><b>${s.name}</b><span>${s.ids.filter(done).length} of ${s.ids.length}${allDone(GROUPS[i].ids) ? `<a class="lipshare" href="#/share/${GROUPS[i].id}" aria-label="Share ${GROUPS[i].name}">${ICON}</a>` : ''}</span></div></section>`).join('')}</div>`;
+  fitNames(); readyShare('');
 }
+
+// The whole bookshelf fits on one screen, so each shelf gets the largest lettering it has room for:
+// names across the spine if they fit, then down the spine, then shortened.
+const ruler = document.createElement('canvas').getContext('2d');
+function fitNames() {
+  view.querySelectorAll('.books').forEach((shelf, i) => {
+    const spines = [...shelf.children].map((el, k) => ({ el, id: SHELVES[i].ids[k], w: el.clientWidth, h: el.clientHeight }));
+    const widest = text => { ruler.font = '800 10px "Alegreya Sans",sans-serif'; return x => ruler.measureText(text(x.id)).width / 10; };
+    const full = id => BOOKS[id].name, brief = id => SHORT[id] || BOOKS[id].name;
+    const across = t => Math.min(16, ...spines.map(x => (x.w - 5) / widest(t)(x)));
+    const down = t => Math.min(15, ...spines.map(x => Math.min((x.h - 11) / widest(t)(x), (x.w - 4) / 1.05)));
+    const tries = [[full, across, 10.5, true], [full, down, 12, false], [brief, down, 0, false]];
+    const [text, fit, , flat] = tries.find(([t, f, min]) => f(t) >= min) || tries[2];
+    const size = Math.max(9, fit(text));
+    for (const x of spines) { const n = x.el.querySelector('span'); n.textContent = text(x.id); n.style.fontSize = size.toFixed(1) + 'px'; n.classList.toggle('flat', flat); }
+  });
+}
+addEventListener('resize', () => { if (last === 'shelf') fitNames(); });
+if (document.fonts) document.fonts.ready.then(() => { if (last === 'shelf') fitNames(); });
+
+// ---------- next and previous book ----------
+const beside = (id, step) => ALL[ALL.indexOf(id) + step];
+const CHEVRON = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+function arrows(id) {
+  const p = beside(id, -1), n = beside(id, 1);
+  return `<div class="turn">${p ? `<button data-turn="-1" aria-label="Previous book, ${BOOKS[p].name}">${CHEVRON('M15 5l-7 7 7 7')}${BOOKS[p].name}</button>` : '<span></span>'}${n ? `<button data-turn="1" aria-label="Next book, ${BOOKS[n].name}">${BOOKS[n].name}${CHEVRON('M9 5l7 7-7 7')}</button>` : ''}</div>`;
+}
+let slide = 0, swiped = 0, touch = null;
+function turn(step) {
+  const id = location.hash.split('/')[2], to = BOOKS[id] && beside(id, step); if (!to) return;
+  slide = step;
+  location.replace('#/book/' + to); // so Back still goes to the bookshelf, not through every book
+}
+view.addEventListener('click', e => {
+  if (Date.now() - swiped < 400) { e.preventDefault(); e.stopPropagation(); return; }
+  const b = e.target.closest('[data-turn]'); if (b) turn(+b.dataset.turn);
+}, true);
+view.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  // Leave the screen edges alone: phones use those for their own back gesture.
+  touch = e.touches.length === 1 && t.clientX > 24 && t.clientX < innerWidth - 24 && !e.target.closest('select') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+}, { passive: true });
+view.addEventListener('touchcancel', () => { touch = null; });
+view.addEventListener('touchend', e => {
+  if (!touch) return;
+  const t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y, ms = Date.now() - touch.at; touch = null;
+  if (ms > 800 || Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.8 || !BOOKS[location.hash.split('/')[2]]) return;
+  swiped = Date.now(); turn(dx < 0 ? 1 : -1);
+}, { passive: true });
 
 const yvLink = (id, c) => `https://www.bible.com/bible/${state.version}/${id}.${c}.${VERSIONS.find(v => v[0] === state.version)[1]}`;
 
 function bookScreen(id) {
   const b = BOOKS[id];
-  view.innerHTML = `<a class="back" href="#/">Back to bookshelf</a>
+  view.innerHTML = `<div class="page${slide ? (slide > 0 ? ' fromright' : ' fromleft') : ''}"><a class="back" href="#/">Back to bookshelf</a>
     <div style="${vars(b.shelf)}">
     <div class="top"><div class="head"><h1>${b.name}</h1><p id="count"></p></div>${shareButton(`Share ${b.name}`)}</div>
     <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => `<button class="ch" data-c="${i + 1}" aria-label="Chapter ${i + 1}">${i + 1}</button>`).join('')}</div>
     <div class="yv"><label for="yvc">Read in the YouVersion Bible app</label>
       <select id="yvc">${Array.from({ length: b.n }, (_, i) => `<option value="${i + 1}">${id === 'PSA' ? 'Psalm' : 'Chapter'} ${i + 1}</option>`).join('')}</select>
       <a class="btn main" id="yv" target="_blank" rel="noopener">Open in YouVersion</a></div>
-    <div class="row"><button id="whole"></button></div></div>`;
+    <div class="row"><button id="whole"></button></div></div></div>${arrows(id)}`;
+  slide = 0;
   const sel = $('#yvc'), link = () => { $('#yv').href = yvLink(id, sel.value); };
   const refresh = () => {
     const read = new Set(state.read[id] || []);
@@ -170,7 +222,7 @@ async function finishScreen(id) {
   const party = celebrate; celebrate = false;
   view.innerHTML = `<a class="back" href="#/">Back to bookshelf</a>
     <div class="top"><h1>You read all of ${label(id)}</h1>${shareButton('Share this picture')}</div>
-    <img alt="" id="pic"${party ? ' class="new"' : ''}>`;
+    <img alt="" id="pic"${party ? ' class="new"' : ''}>${BOOKS[id] ? arrows(id) : ''}`;
   readyShare(id);
   const file = await picture; if (!$('#pic') || current !== id) return;
   const img = $('#pic'), url = URL.createObjectURL(file);
@@ -363,6 +415,8 @@ function route() {
   else if (page === 'settings') settingsScreen();
   else { shelfScreen(); last = 'shelf'; }
   document.querySelectorAll('nav a').forEach((a, i) => { const here = i === (page === 'settings' ? 1 : 0); here ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  document.body.className = last ? 'home' : BOOKS[id] ? 'inbook' : '';
+  if (last) fitNames();
   scrollTo(0, last ? shelfScroll : 0);
 }
 addEventListener('hashchange', () => { route(); view.focus({ preventScroll: true }); });
