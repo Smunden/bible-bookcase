@@ -34,8 +34,6 @@ const GROUPS = [
   { id: 'ot', name: 'the Old Testament', ids: [0, 1, 2, 3, 4].flatMap(at) },
   { id: 'bible', name: 'the Bible', ids: ALL },
 ];
-// Shorter names for skinny spines on small screens. The full name is always on the book's own page.
-const SHORT = Object.fromEntries('JOS Josh|JDG Judg|1SA 1 Sam|2SA 2 Sam|1KI 1 Kgs|2KI 2 Kgs|1CH 1 Chr|2CH 2 Chr|NEH Neh|EST Esth|HOS Hos|OBA Obad|MIC Mic|NAM Nah|HAB Hab|ZEP Zeph|HAG Hag|ZEC Zech|MAL Mal|ROM Rom|1CO 1 Cor|2CO 2 Cor|GAL Gal|EPH Eph|PHP Phil|COL Col|1TH 1 Th|2TH 2 Th|1TI 1 Tim|2TI 2 Tim|PHM Phlm|HEB Heb|JAS Jas|1PE 1 Pet|2PE 2 Pet|1JN 1 Jn|2JN 2 Jn|3JN 3 Jn|REV Rev|GEN Gen|EXO Exod|LEV Lev|NUM Num|DEU Deut|PSA Ps|PRO Prov|ECC Eccl|SNG Song|ISA Isa|JER Jer|LAM Lam|EZK Ezek|DAN Dan|MAT Matt'.split('|').map(x => [x.slice(0, 3), x.slice(4)]));
 const TOTAL = ALL.reduce((s, b) => s + BOOKS[b].n, 0);
 
 // ---------- colors: one per shelf ----------
@@ -114,30 +112,23 @@ function shelfScreen() {
     <div class="shelves">${SHELVES.map((s, i) => `<section style="${vars(i)}" aria-label="${s.name}">
       <div class="books">${s.ids.map(id => {
         const b = BOOKS[id], d = done(id);
-        return `<a class="spine${d ? ' done' : ''}" href="#/book/${id}" style="flex-grow:${(1 + b.n / 600).toFixed(2)};height:${(94 + (spineHeight(id) - 122) / 2).toFixed(1)}%" aria-label="${b.name}, ${d ? 'finished' : `${got(id)} of ${b.n} chapters read`}">${d ? '' : `<i style="height:${got(id) / b.n * 100}%"></i>`}<span>${b.name}</span></a>`;
+        return `<a class="spine${d ? ' done' : ''}" href="#/book/${id}" style="flex-grow:${(s.ids.length > 5 ? 1 + b.n / 600 : grow(id)).toFixed(2)}" aria-label="${b.name}, ${d ? 'finished' : `${got(id)} of ${b.n} chapters read`}">${d ? '' : `<i style="height:${got(id) / b.n * 100}%"></i>`}<span>${b.name}</span></a>`;
       }).join('')}</div>
       <div class="lip"><b>${s.name}</b><span>${s.ids.filter(done).length} of ${s.ids.length}${allDone(GROUPS[i].ids) ? `<a class="lipshare" href="#/share/${GROUPS[i].id}" aria-label="Share ${GROUPS[i].name}">${ICON}</a>` : ''}</span></div></section>`).join('')}</div>`;
   fitNames(); readyShare('');
 }
 
-// The whole bookshelf fits on one screen, so each shelf gets the largest lettering it has room for:
-// names across the spine if they fit, then down the spine, then shortened.
+// Every shelf is the same height: just tall enough for the longest name in the Bible, spelled out.
+// Books vary a little, as real ones do, but never so much that a name doesn't fit.
 const ruler = document.createElement('canvas').getContext('2d');
 function fitNames() {
-  view.querySelectorAll('.books').forEach((shelf, i) => {
-    const spines = [...shelf.children].map((el, k) => ({ el, id: SHELVES[i].ids[k], w: el.clientWidth, h: el.clientHeight }));
-    const widest = text => { ruler.font = '800 10px "Alegreya Sans",sans-serif'; return x => ruler.measureText(text(x.id)).width / 10; };
-    const full = id => BOOKS[id].name, brief = id => SHORT[id] || BOOKS[id].name;
-    const across = t => Math.min(16, ...spines.map(x => (x.w - 5) / widest(t)(x)));
-    const down = t => Math.min(15, ...spines.map(x => Math.min((x.h - 11) / widest(t)(x), (x.w - 4) / 1.05)));
-    const tries = [[full, across, 10.5, true], [full, down, 12, false], [brief, down, 0, false]];
-    const [text, fit, , flat] = tries.find(([t, f, min]) => f(t) >= min) || tries[2];
-    const size = Math.max(9, fit(text));
-    for (const x of spines) { const n = x.el.querySelector('span'); n.textContent = text(x.id); n.style.fontSize = size.toFixed(1) + 'px'; n.classList.toggle('flat', flat); }
-  });
+  ruler.font = '800 15px "Alegreya Sans",sans-serif';
+  const need = id => Math.ceil(ruler.measureText(BOOKS[id].name).width) + 18;
+  const tallest = Math.max(...ALL.map(need));
+  view.querySelectorAll('.spine').forEach((el, i) => { el.style.height = Math.max(need(ALL[i]), tallest - (134 - spineHeight(ALL[i]))) + 'px'; });
+  $('.shelves').style.setProperty('--tall', tallest + 'px');
 }
-addEventListener('resize', () => { if (last === 'shelf') fitNames(); });
-if (document.fonts) document.fonts.ready.then(() => { if (last === 'shelf') fitNames(); });
+if (document.fonts) Promise.all([document.fonts.load('800 15px "Alegreya Sans"'), document.fonts.ready]).then(() => { if (last === 'shelf') fitNames(); }).catch(() => {});
 
 // ---------- next and previous book ----------
 const beside = (id, step) => ALL[ALL.indexOf(id) + step];
