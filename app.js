@@ -281,7 +281,7 @@ function bookScreen(id) {
     <div class="yv"><label for="yvc">Read in the YouVersion Bible app</label>
       <select id="yvc">${Array.from({ length: b.n }, (_, i) => `<option value="${i + 1}">${id === 'PSA' ? 'Psalm' : 'Chapter'} ${i + 1}</option>`).join('')}</select>
       <a class="btn main" id="yv" target="_blank" rel="noopener">Open in YouVersion</a></div>
-    <div class="row"><button id="whole"></button></div></div></div>${arrows(id)}`;
+    </div><button id="whole"></button></div>${arrows(id)}`;
   slide = 0;
   const sel = $('#yvc'), link = () => { $('#yv').href = yvLink(id, sel.value); };
   const refresh = () => {

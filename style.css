@@ -35,12 +35,17 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 
 /* next and previous book */
 .page{touch-action:pan-y}
-.inbook main{padding-bottom:calc(150px + env(safe-area-inset-bottom));overflow-x:clip}
+.inbook main{padding-bottom:calc(122px + env(safe-area-inset-bottom));overflow-x:clip}
 .turn{position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:8px;max-width:1080px;margin:auto;padding:0 8px;background:var(--bg);border-top:2px solid var(--line)}
 .turn button{border:0;min-height:52px;padding:8px;gap:4px}
 .fromright{animation:fromright .2s ease-out}.fromleft{animation:fromleft .2s ease-out}
 @keyframes fromright{from{transform:translateX(60px);opacity:0}}
 @keyframes fromleft{from{transform:translateX(-60px);opacity:0}}
+/* quiet link at the bottom: the foot of the screen for short books, the foot of the page for long ones */
+.page{display:flex;flex-direction:column;min-height:calc(100vh - 170px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:calc(100dvh - 170px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.page .back{align-self:flex-start}
+#whole{margin:auto auto 0;border:0;font-weight:500;font-size:16px;color:var(--quiet);text-decoration:underline;text-underline-offset:4px;padding:10px 16px}
+.yv{margin-bottom:28px}
 .inbook #toast{bottom:calc(122px + env(safe-area-inset-bottom))}
 
 /* chapters */
