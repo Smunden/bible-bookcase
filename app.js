@@ -201,7 +201,18 @@ function paint() {
   $('meta[name=theme-color]').content = p.bg;
   r.colorScheme = lum(p.bg) < .2 ? 'dark' : 'light';
 }
-const spineHeight = id => 122 + (ALL.indexOf(id) * 7 % 4) * 4;
+// How far each book stops short of the top of its shelf, in Bible order. Set by hand so no pattern shows.
+const DROPS = [
+  10, 0, 22, 5, 15,
+  6, 20, 28, 3, 9, 24, 13, 0, 5, 26, 11, 18,
+  17, 0, 8, 3, 12,
+  0, 12, 4, 19, 27,
+  7, 23, 14, 2, 28, 18, 25, 5, 10, 21, 0, 15,
+  3, 21, 9, 26, 13,
+  16, 0, 6, 22, 11, 2, 14, 0, 3, 19, 8, 28, 12,
+  4, 24, 10, 17, 27, 13, 21, 7, 0,
+];
+const spineHeight = id => 134 - DROPS[ALL.indexOf(id)];
 const grow = id => 1 + Math.min(BOOKS[id].n, 80) / 45;
 
 function shelfScreen() {
