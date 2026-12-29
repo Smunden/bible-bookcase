@@ -58,7 +58,9 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 /* share */
 /* page header: the arrow and page name stay in view while you scroll */
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.icons{display:flex;gap:6px;margin-right:-10px}
+.logo{flex:0 1 330px;min-width:0;line-height:0}
+.logo img{display:block;width:100%;height:auto}
+.icons{flex:none;display:flex;gap:6px;margin-right:-10px}
 .icon{flex:none;width:44px;height:44px;min-height:44px;padding:0;border:0;display:inline-flex;align-items:center;justify-content:center;color:inherit;border-radius:8px}
 .bar{position:sticky;top:0;z-index:2;justify-content:flex-start;margin:0 -16px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--bg)}
 .bar h1{font-size:30px}

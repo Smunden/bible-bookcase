@@ -220,7 +220,7 @@ const grow = id => 1 + Math.min(BOOKS[id].n, 80) / 45;
 
 function shelfScreen() {
   const n = chaptersRead();
-  view.innerHTML = `<div class="top"><h1>Bible Bookcase</h1><div class="icons">${shareButton('Share my bookcase')}${settingsButton}</div></div>
+  view.innerHTML = `<div class="top"><h1 class="logo"><img src="logo-${lum(pal().bg) < .2 ? 'white' : 'navy'}.svg" width="1500" height="214" alt="Bible Bookcase"></h1><div class="icons">${shareButton('Share my bookcase')}${settingsButton}</div></div>
     <p>${n ? `<b>${booksRead()} of 66 books</b> finished, ${n.toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters read` : 'Read every word, in any order, at any pace. Tap a book, then tap each chapter you’ve read.'}</p>
     <div class="shelves">${SHELVES.map((s, i) => `<section style="${vars(i)}" aria-label="${s.name}">
       <div class="books">${s.ids.map(id => {
