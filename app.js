@@ -38,11 +38,12 @@ const TOTAL = ALL.reduce((s, b) => s + BOOKS[b].n, 0);
 
 // ---------- colors: one per shelf ----------
 const PALETTES = {
+  // Shown two across in Settings: light palettes on the left, dark ones and One color on the right.
   glass:   ['Stained glass', '#EEF1F7', '#1B2340', '#2447B5 #B3203F #E9A21B #0E7C5A #6B3FA0 #1590A6 #D9527E #DB6524'],
-  galilee: ['Galilee', '#E6F1F3', '#0F3440', '#0B5C7A #2E7D78 #D9B65C #3C6FA8 #58B0BF #16425B #7FC2B0 #1A7894'],
-  sunrise: ['Sunrise', '#FDEBE8', '#4A1F2E', '#8E3B6F #E4572E #F5BE41 #C73E5C #F29335 #5D3A74 #EE7A7A #B5483A'],
   night:   ['Night sky', '#141B34', '#E9ECFA', '#F3C969 #7EA8F0 #B79CEB #6FD0C5 #F090A8 #F5A66B #9AD48A #D4D9F2'],
+  galilee: ['Galilee', '#E6F1F3', '#0F3440', '#0B5C7A #2E7D78 #D9B65C #3C6FA8 #58B0BF #16425B #7FC2B0 #1A7894'],
   zacchaeus: ['Zacchaeus', '#14261C', '#EFF3E2', '#A9CF6B #E8B84A #D98E5F #7FC7A0 #E5D28C #C9A27C #6FB5B0 #E58B7B'],
+  sunrise: ['Sunrise', '#FDEBE8', '#4A1F2E', '#8E3B6F #E4572E #F5BE41 #C73E5C #F29335 #5D3A74 #EE7A7A #B5483A'],
   nicodemus: ['Nicodemus', '#261A2C', '#F3EAF0', '#F2B25C #C7CBE0 #E0809A #B59BE0 #E9D9A8 #8FB3D9 #D99A7A #93C9B8'],
   pastel:  ['Pastels', '#F8F8FC', '#3A3D55', '#F4A9B8 #9FD3E8 #F5E08A #A8DDB5 #DDB4E6 #F7C59F #B5B9EE #F2A890'],
   ink:     ['One color', '#FFFFFF', '#1E2A3A', '#2C4A6E #2C4A6E #2C4A6E #2C4A6E #2C4A6E #2C4A6E #2C4A6E #2C4A6E'],
@@ -200,7 +201,9 @@ function paint() {
   r.setProperty('--bg', p.bg); r.setProperty('--ink', p.ink);
   r.setProperty('--line', mix(p.ink, p.bg, .3)); r.setProperty('--quiet', mix(p.ink, p.bg, .78));
   $('meta[name=theme-color]').content = p.bg;
-  r.colorScheme = lum(p.bg) < .2 ? 'dark' : 'light';
+  const dark = lum(p.bg) < .2;
+  r.colorScheme = dark ? 'dark' : 'light';
+  r.setProperty('--nav', dark ? '#000000' : p.ink); r.setProperty('--navtext', dark ? '#FFFFFF' : p.bg);
 }
 // How far each book stops short of the top of its shelf, in Bible order. Set by hand so no pattern shows.
 const DROPS = [

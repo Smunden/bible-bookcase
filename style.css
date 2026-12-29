@@ -68,16 +68,16 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 @keyframes pop{from{transform:scale(.86);opacity:0}}
 
 /* settings */
-.pals{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px}
+.pals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:520px}
 .pal{display:block;padding:12px 12px 10px;border:2px solid var(--line);text-align:left;font-size:17px}
 .pal[aria-pressed=true]{outline:4px solid var(--ink);outline-offset:2px}
 .pal div{display:flex;gap:2px;align-items:flex-end;height:54px;margin-bottom:8px;border-bottom:4px solid currentColor}
 .pal i{flex:1;border-radius:2px 2px 0 0}
 
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--ink);padding:0 8px env(safe-area-inset-bottom)}
-nav a{flex:1;max-width:180px;min-height:56px;display:flex;align-items:center;justify-content:center;color:var(--bg);text-decoration:none;font-size:17px;border-top:5px solid transparent;border-bottom:5px solid transparent}
-nav a[aria-current=page]{font-weight:800;border-top-color:var(--bg)}
-nav a:focus-visible{outline-color:var(--bg);outline-offset:-6px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--nav,var(--ink));padding:0 8px env(safe-area-inset-bottom)}
+nav a{flex:1;max-width:180px;min-height:56px;display:flex;align-items:center;justify-content:center;color:var(--navtext,var(--bg));text-decoration:none;font-size:17px;border-top:5px solid transparent;border-bottom:5px solid transparent}
+nav a[aria-current=page]{font-weight:800;border-top-color:var(--navtext,var(--bg))}
+nav a:focus-visible{outline-color:var(--navtext,var(--bg));outline-offset:-6px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));margin:auto;max-width:420px;background:var(--ink);color:var(--bg);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;min-height:52px;visibility:hidden}
 #toast.on{visibility:visible}
 #toast button{border:0;text-decoration:underline;text-underline-offset:4px;padding:10px 0}
