@@ -5,7 +5,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 18px/1.4 "Alegreya Sans",system-ui,sans-serif;font-variant-numeric:lining-nums}
-main{max-width:1080px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));outline:0}
+main{max-width:1080px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));outline:0}
 h1{font:800 36px/1.05 "Alegreya",Georgia,serif;margin:0;letter-spacing:-.01em;text-wrap:balance}
 h2{font:800 22px/1.2 "Alegreya",Georgia,serif;margin:32px 0 10px}
 p{margin:6px 0 0;max-width:60ch}
@@ -17,7 +17,6 @@ button,.btn{cursor:pointer;border:2px solid var(--ink);background:none;padding:1
 select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8px 10px}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-.back{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:800;text-underline-offset:4px;margin-bottom:4px}
 
 /* bookcase */
 .shelves{margin-top:16px;display:grid;gap:16px 40px}
@@ -35,18 +34,17 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 
 /* next and previous book */
 .page{touch-action:pan-y}
-.inbook main{padding-bottom:calc(122px + env(safe-area-inset-bottom));overflow-x:clip}
-.turn{position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:8px;max-width:1080px;margin:auto;padding:0 8px;background:var(--bg);border-top:2px solid var(--line)}
+.inbook main{padding-bottom:calc(66px + env(safe-area-inset-bottom));overflow-x:clip}
+.turn{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:8px;max-width:1080px;margin:auto;padding:0 8px env(safe-area-inset-bottom);background:var(--bg);border-top:2px solid var(--line)}
 .turn button{border:0;min-height:52px;padding:8px;gap:4px}
 .fromright{animation:fromright .2s ease-out}.fromleft{animation:fromleft .2s ease-out}
 @keyframes fromright{from{transform:translateX(60px);opacity:0}}
 @keyframes fromleft{from{transform:translateX(-60px);opacity:0}}
 /* quiet link at the bottom: the foot of the screen for short books, the foot of the page for long ones */
-.page{display:flex;flex-direction:column;min-height:calc(100vh - 170px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:calc(100dvh - 170px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
-.page .back{align-self:flex-start}
+.page{display:flex;flex-direction:column;min-height:calc(100vh - 66px - env(safe-area-inset-bottom));min-height:calc(100dvh - 66px - env(safe-area-inset-bottom))}
 #whole{margin:auto auto 0;border:0;font-weight:500;font-size:16px;color:var(--quiet);text-decoration:underline;text-underline-offset:4px;padding:10px 16px}
 .yv{margin-bottom:28px}
-.inbook #toast{bottom:calc(122px + env(safe-area-inset-bottom))}
+.inbook #toast{bottom:calc(66px + env(safe-area-inset-bottom))}
 
 /* chapters */
 .head{border-left:12px solid var(--full);padding-left:14px}
@@ -58,8 +56,17 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 .yv label{flex-basis:100%}
 
 /* share */
-.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.share{flex:none;width:44px;min-height:44px;padding:0;border:0;margin:-4px -8px 0 0}
+/* page header: the arrow and page name stay in view while you scroll */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.icons{display:flex;gap:6px;margin-right:-10px}
+.icon{flex:none;width:44px;height:44px;min-height:44px;padding:0;border:0;display:inline-flex;align-items:center;justify-content:center;color:inherit;border-radius:8px}
+.bar{position:sticky;top:0;z-index:2;justify-content:flex-start;margin:0 -16px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--bg)}
+.bar h1{font-size:30px}
+.bar .back{margin-left:-10px}
+.bar .share{margin:0 -10px 0 auto}
+.bar .head{min-width:0}
+.bar .head p{margin-top:2px;line-height:1.2}
+.sub main,.inbook main{padding-top:0}
 .lipshare{position:relative;color:inherit;margin-left:8px}
 .lipshare::after{content:"";position:absolute;inset:-8px -6px -8px -14px}
 .lipshare svg{width:16px;height:16px;vertical-align:-2px}
@@ -74,14 +81,10 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 .pal div{display:flex;gap:2px;align-items:flex-end;height:54px;margin-bottom:8px;border-bottom:4px solid currentColor}
 .pal i{flex:1;border-radius:2px 2px 0 0}
 
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--nav,var(--ink));padding:0 8px env(safe-area-inset-bottom)}
-nav a{flex:1;max-width:180px;min-height:56px;display:flex;align-items:center;justify-content:center;color:var(--navtext,var(--bg));text-decoration:none;font-size:17px;border-top:5px solid transparent;border-bottom:5px solid transparent}
-nav a[aria-current=page]{font-weight:800;border-top-color:var(--navtext,var(--bg))}
-nav a:focus-visible{outline-color:var(--navtext,var(--bg));outline-offset:-6px}
-#toast{position:fixed;left:16px;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));margin:auto;max-width:420px;background:var(--ink);color:var(--bg);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;min-height:52px;visibility:hidden}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));margin:auto;max-width:420px;background:var(--ink);color:var(--bg);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;min-height:52px;visibility:hidden}
 #toast.on{visibility:visible}
 #toast button{border:0;text-decoration:underline;text-underline-offset:4px;padding:10px 0}
-#praise{position:fixed;left:12px;right:12px;bottom:calc(120px + env(safe-area-inset-bottom));margin:auto;max-width:480px;padding:14px 18px 12px;border-radius:8px;background:var(--full);color:var(--on);border:3px solid var(--bg);opacity:0;visibility:hidden;transform:translateY(16px);transition:opacity .3s,transform .3s,visibility 0s .3s;cursor:pointer}
+#praise{position:fixed;left:12px;right:12px;bottom:calc(64px + env(safe-area-inset-bottom));margin:auto;max-width:480px;padding:14px 18px 12px;border-radius:8px;background:var(--full);color:var(--on);border:3px solid var(--bg);opacity:0;visibility:hidden;transform:translateY(16px);transition:opacity .3s,transform .3s,visibility 0s .3s;cursor:pointer}
 #praise.on{opacity:1;visibility:visible;transform:none;transition:opacity .2s,transform .25s}
 #praise b,#praise span,#praise i{display:block}
 #praise b{font:800 24px/1.2 "Alegreya",Georgia,serif}

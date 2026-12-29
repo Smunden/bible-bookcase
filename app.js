@@ -203,7 +203,6 @@ function paint() {
   $('meta[name=theme-color]').content = p.bg;
   const dark = lum(p.bg) < .2;
   r.colorScheme = dark ? 'dark' : 'light';
-  r.setProperty('--nav', dark ? '#000000' : p.ink); r.setProperty('--navtext', dark ? '#FFFFFF' : p.bg);
 }
 // How far each book stops short of the top of its shelf, in Bible order. Set by hand so no pattern shows.
 const DROPS = [
@@ -221,7 +220,7 @@ const grow = id => 1 + Math.min(BOOKS[id].n, 80) / 45;
 
 function shelfScreen() {
   const n = chaptersRead();
-  view.innerHTML = `<div class="top"><h1>Bible Bookcase</h1>${shareButton('Share my bookcase')}</div>
+  view.innerHTML = `<div class="top"><h1>Bible Bookcase</h1><div class="icons">${shareButton('Share my bookcase')}${settingsButton}</div></div>
     <p>${n ? `<b>${booksRead()} of 66 books</b> finished, ${n.toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters read` : 'Read every word, in any order, at any pace. Tap a book, then tap each chapter you’ve read.'}</p>
     <div class="shelves">${SHELVES.map((s, i) => `<section style="${vars(i)}" aria-label="${s.name}">
       <div class="books">${s.ids.map(id => {
@@ -278,9 +277,9 @@ const yvLink = (id, c) => `https://www.bible.com/bible/${state.version}/${id}.${
 
 function bookScreen(id) {
   const b = BOOKS[id];
-  view.innerHTML = `<div class="page${slide ? (slide > 0 ? ' fromright' : ' fromleft') : ''}"><a class="back" href="#/">Back to bookcase</a>
+  view.innerHTML = `<div class="page${slide ? (slide > 0 ? ' fromright' : ' fromleft') : ''}">
     <div style="${vars(b.shelf)}">
-    <div class="top"><div class="head"><h1>${b.name}</h1><p id="count"></p></div>${shareButton(`Share ${b.name}`)}</div>
+    <div class="top bar">${backArrow}<div class="head"><h1>${b.name}</h1><p id="count"></p></div>${shareButton(`Share ${b.name}`)}</div>
     <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => `<button class="ch" data-c="${i + 1}" aria-label="Chapter ${i + 1}">${i + 1}</button>`).join('')}</div>
     <div class="yv"><label for="yvc">Read in the YouVersion Bible app</label>
       <select id="yvc">${Array.from({ length: b.n }, (_, i) => `<option value="${i + 1}">${id === 'PSA' ? 'Psalm' : 'Chapter'} ${i + 1}</option>`).join('')}</select>
@@ -328,8 +327,7 @@ const lead = id => BOOKS[id] ? 'I finished the book of' : 'I finished';
 // Shown when a book or group is finished, and from a finished shelf.
 async function finishScreen(id) {
   const party = celebrate, also = party ? alsoFinished : ''; celebrate = false;
-  view.innerHTML = `<a class="back" href="#/">Back to bookcase</a>
-    <div class="top"><h1>You finished ${label(id)}</h1>${shareButton('Share this picture')}</div>
+  view.innerHTML = `<div class="top bar">${backArrow}<h1>You finished ${label(id)}</h1>${shareButton('Share this picture')}</div>
     <img alt="" id="pic"${party ? ' class="new"' : ''}>${also ? `<div class="row"><a class="btn main" href="#/share/${also}">You also finished ${label(also)}</a></div>` : ''}${BOOKS[id] ? arrows(id) : ''}`;
   readyShare(id);
   const file = await picture; if (!$('#pic') || current !== id) return;
@@ -340,7 +338,11 @@ async function finishScreen(id) {
 
 // ---------- sharing: one button per page, and it shares that page ----------
 const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M7 11H5v10h14V11h-2"/></svg>';
-const shareButton = name => `<button class="share" aria-label="${name}" title="${name}">${ICON}</button>`;
+const COG = '<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M10.2 4.8L10.4 1.7L13.6 1.7L13.8 4.8L15.8 5.7L18.1 3.6L20.4 5.9L18.3 8.2L19.2 10.2L22.3 10.4L22.3 13.6L19.2 13.8L18.3 15.8L20.4 18.1L18.1 20.4L15.8 18.3L13.8 19.2L13.6 22.3L10.4 22.3L10.2 19.2L8.2 18.3L5.9 20.4L3.6 18.1L5.7 15.8L4.8 13.8L1.7 13.6L1.7 10.4L4.8 10.2L5.7 8.2L3.6 5.9L5.9 3.6L8.2 5.7Z"/><circle cx="12" cy="12" r="3.2"/></svg>';
+const settingsButton = `<a class="icon" href="#/settings" aria-label="Settings" title="Settings">${COG}</a>`;
+// Every page except the bookcase starts with this. A phone's Home Screen app has no Back button of its own.
+const backArrow = '<a class="icon back" href="#/" aria-label="Back to bookcase" title="Back to bookcase"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4.5M11 5l-7 7 7 7"/></svg></a>';
+const shareButton = name => `<button class="icon share" aria-label="${name}" title="${name}">${ICON}</button>`;
 let picture = null, current = '', pictureTimer, startPicture = null;
 // The picture is made ahead of time, because phones only open the share menu right after a tap.
 function readyShare(id) {
@@ -467,7 +469,7 @@ function drawProgress(id) {
 
 // ---------- settings ----------
 function settingsScreen() {
-  view.innerHTML = `<h1>Settings</h1>
+  view.innerHTML = `<div class="top bar">${backArrow}<h1>Settings</h1></div>
     <h2>Colors</h2><div class="pals">${Object.entries(PALETTES).map(([k, [name, bg, ink, c]]) => `<button class="pal" data-p="${k}" aria-pressed="${k === state.palette}" style="background:${bg};color:${ink}"><div>${c.split(' ').map((h, i) => `<i style="background:${h};height:${72 + i * 5 % 4 * 9}%"></i>`).join('')}</div>${name}</button>`).join('')}</div>
     <h2>Bible translation</h2><p id="vl">YouVersion links open in this translation.</p>
     <div class="row"><select id="ver" aria-labelledby="vl">${VERSIONS.map(([v, n]) => `<option value="${v}"${v === state.version ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
@@ -557,8 +559,7 @@ function route() {
   else if (page === 'share' && isDone(id)) finishScreen(id);
   else if (page === 'settings') settingsScreen();
   else { shelfScreen(); last = 'shelf'; }
-  document.querySelectorAll('nav a').forEach((a, i) => { const here = i === (page === 'settings' ? 1 : 0); here ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  document.body.className = last ? 'home' : BOOKS[id] ? 'inbook' : '';
+  document.body.className = last ? 'home' : BOOKS[id] ? 'inbook' : 'sub';
   if (last) fitNames();
   scrollTo(0, last ? shelfScroll : 0);
 }
