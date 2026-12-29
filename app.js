@@ -41,7 +41,7 @@ const PALETTES = {
   // Shown two across in Settings: light palettes on the left, dark ones and One color on the right.
   glass:   ['Stained glass', '#EEF1F7', '#1B2340', '#2447B5 #B3203F #E9A21B #0E7C5A #6B3FA0 #1590A6 #D9527E #DB6524'],
   night:   ['Night sky', '#141B34', '#E9ECFA', '#F3C969 #7EA8F0 #B79CEB #6FD0C5 #F090A8 #F5A66B #9AD48A #D4D9F2'],
-  galilee: ['Galilee', '#E6F1F3', '#0F3440', '#0B5C7A #2E7D78 #D9B65C #3C6FA8 #58B0BF #16425B #7FC2B0 #1A7894'],
+  galilee: ['Junia', '#E6F1F3', '#0F3440', '#0B5C7A #2E7D78 #D9B65C #3C6FA8 #58B0BF #16425B #7FC2B0 #1A7894'],
   zacchaeus: ['Zacchaeus', '#1D2227', '#EAEFF3', '#8DB3DA #C3CBD3 #6D9AC6 #A3B4C4 #7EADC0 #DAE2E9 #95A3CB #9BA6B0'],
   sunrise: ['Sunrise', '#FDEBE8', '#4A1F2E', '#8E3B6F #E4572E #F5BE41 #C73E5C #F29335 #5D3A74 #EE7A7A #B5483A'],
   nicodemus: ['Nicodemus', '#261A2C', '#F3EAF0', '#F2B25C #C7CBE0 #E0809A #B59BE0 #E9D9A8 #8FB3D9 #D99A7A #93C9B8'],
