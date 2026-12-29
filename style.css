@@ -58,7 +58,7 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 /* share */
 /* page header: the arrow and page name stay in view while you scroll */
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.logo{flex:0 1 330px;min-width:0;line-height:0}
+.logo{flex:0 1 208px;min-width:0;line-height:0}
 .logo img{display:block;width:100%;height:auto}
 .progress{display:flex;align-items:center;gap:4px;margin-top:4px}
 .progress p{margin:0}
