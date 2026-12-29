@@ -221,7 +221,7 @@ const grow = id => 1 + Math.min(BOOKS[id].n, 80) / 45;
 
 function shelfScreen() {
   const n = chaptersRead();
-  view.innerHTML = `<div class="top"><h1>Bible Bookcase</h1>${shareButton('Share my bookshelf')}</div>
+  view.innerHTML = `<div class="top"><h1>Bible Bookcase</h1>${shareButton('Share my bookcase')}</div>
     <p>${n ? `<b>${booksRead()} of 66 books</b> finished, ${n.toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters read` : 'Read every word, in any order, at any pace. Tap a book, then tap each chapter you’ve read.'}</p>
     <div class="shelves">${SHELVES.map((s, i) => `<section style="${vars(i)}" aria-label="${s.name}">
       <div class="books">${s.ids.map(id => {
@@ -255,7 +255,7 @@ let slide = 0, swiped = 0, touch = null;
 function turn(step) {
   const id = location.hash.split('/')[2], to = BOOKS[id] && beside(id, step); if (!to) return;
   slide = step;
-  location.replace('#/book/' + to); // so Back still goes to the bookshelf, not through every book
+  location.replace('#/book/' + to); // so Back still goes to the bookcase, not through every book
 }
 view.addEventListener('click', e => {
   if (Date.now() - swiped < 400) { e.preventDefault(); e.stopPropagation(); return; }
@@ -278,7 +278,7 @@ const yvLink = (id, c) => `https://www.bible.com/bible/${state.version}/${id}.${
 
 function bookScreen(id) {
   const b = BOOKS[id];
-  view.innerHTML = `<div class="page${slide ? (slide > 0 ? ' fromright' : ' fromleft') : ''}"><a class="back" href="#/">Back to bookshelf</a>
+  view.innerHTML = `<div class="page${slide ? (slide > 0 ? ' fromright' : ' fromleft') : ''}"><a class="back" href="#/">Back to bookcase</a>
     <div style="${vars(b.shelf)}">
     <div class="top"><div class="head"><h1>${b.name}</h1><p id="count"></p></div>${shareButton(`Share ${b.name}`)}</div>
     <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => `<button class="ch" data-c="${i + 1}" aria-label="Chapter ${i + 1}">${i + 1}</button>`).join('')}</div>
@@ -328,7 +328,7 @@ const lead = id => BOOKS[id] ? 'I finished the book of' : 'I finished';
 // Shown when a book or group is finished, and from a finished shelf.
 async function finishScreen(id) {
   const party = celebrate, also = party ? alsoFinished : ''; celebrate = false;
-  view.innerHTML = `<a class="back" href="#/">Back to bookshelf</a>
+  view.innerHTML = `<a class="back" href="#/">Back to bookcase</a>
     <div class="top"><h1>You finished ${label(id)}</h1>${shareButton('Share this picture')}</div>
     <img alt="" id="pic"${party ? ' class="new"' : ''}>${also ? `<div class="row"><a class="btn main" href="#/share/${also}">You also finished ${label(also)}</a></div>` : ''}${BOOKS[id] ? arrows(id) : ''}`;
   readyShare(id);
@@ -353,7 +353,7 @@ async function makePicture(id) {
   try { await Promise.all(['800 40px "Alegreya"', '800 40px "Alegreya Sans"', '500 40px "Alegreya Sans"'].map(f => document.fonts.load(f))); } catch (e) { /* falls back to system fonts */ }
   const canvas = !id ? drawShelves() : isDone(id) ? drawFinished(id) : drawProgress(id);
   const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-  return new File([blob], `bible-bookcase-${id ? label(id).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'bookshelf'}.png`, { type: 'image/png' });
+  return new File([blob], `bible-bookcase${id ? '-' + label(id).toLowerCase().replace(/[^a-z0-9]+/g, '-') : ''}.png`, { type: 'image/png' });
 }
 async function sharePage() {
   startPicture();
@@ -474,7 +474,7 @@ function settingsScreen() {
     <h2>Put it on your phone</h2><p>On iPhone, open this page in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome, tap the menu, then Add to Home screen. Do this before you start marking chapters, because the Home Screen copy can keep its own separate progress.</p>
     <h2>Backup</h2><p>Your reading is saved only on this device. Save a backup file now and then, or use one to move to a new phone. Restoring adds the backup’s chapters to what’s already here.</p>
     <div class="row"><button id="out">Save a backup</button><button id="in">Restore a backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
-    <h2>Tell a friend</h2><p>They’ll get their own bookshelf. Nobody can see your reading unless you share a picture.</p>
+    <h2>Tell a friend</h2><p>They’ll get their own bookcase. Nobody can see your reading unless you share a picture.</p>
     <div class="row"><button id="tell">Share the app link</button></div>
     <h2>About the verses</h2><p>The verses that appear when you mark a chapter or finish a book are from the Berean Standard Bible.</p>
     <h2>Start over</h2><p>This clears every chapter you’ve marked on this device.</p>
