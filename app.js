@@ -1,5 +1,5 @@
 'use strict';
-/* Bible Track. The only Bible text here is the short list in VERSES; chapters open in YouVersion. */
+/* Bible Bookcase. The only Bible text here is the short list in VERSES; chapters open in YouVersion. */
 
 // ---------- books ----------
 const BOOKS = {};
@@ -157,6 +157,7 @@ const BOOK_VERSES = {
 };
 
 // ---------- saved progress ----------
+// Keeps the app’s first name on purpose: changing this would lose everyone’s saved reading.
 const KEY = 'bible-track:v1';
 const state = { read: {}, palette: 'glass', version: '111', queue: [] };
 function clean(raw) {
@@ -217,7 +218,7 @@ const grow = id => 1 + Math.min(BOOKS[id].n, 80) / 45;
 
 function shelfScreen() {
   const n = chaptersRead();
-  view.innerHTML = `<div class="top"><h1>Bible Track</h1>${shareButton('Share my bookshelf')}</div>
+  view.innerHTML = `<div class="top"><h1>Bible Bookcase</h1>${shareButton('Share my bookshelf')}</div>
     <p>${n ? `<b>${booksRead()} of 66 books</b> finished, ${n.toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters read` : 'Read every word, in any order, at any pace. Tap a book, then tap each chapter you’ve read.'}</p>
     <div class="shelves">${SHELVES.map((s, i) => `<section style="${vars(i)}" aria-label="${s.name}">
       <div class="books">${s.ids.map(id => {
@@ -349,7 +350,7 @@ async function makePicture(id) {
   try { await Promise.all(['800 40px "Alegreya"', '800 40px "Alegreya Sans"', '500 40px "Alegreya Sans"'].map(f => document.fonts.load(f))); } catch (e) { /* falls back to system fonts */ }
   const canvas = !id ? drawShelves() : isDone(id) ? drawFinished(id) : drawProgress(id);
   const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-  return new File([blob], `bible-track-${id ? label(id).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'bookshelf'}.png`, { type: 'image/png' });
+  return new File([blob], `bible-bookcase-${id ? label(id).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'bookshelf'}.png`, { type: 'image/png' });
 }
 async function sharePage() {
   startPicture();
@@ -389,7 +390,7 @@ function spineRow(x, ids, left, base, width, height, look, maxW, center) {
   });
 }
 const colored = id => { const s = shades(BOOKS[id].shelf), d = done(id); return { bg: d ? s.full : s.tint, fg: d ? s.on : pal().ink, part: d ? '' : s.part, frac: got(id) / BOOKS[id].n, done: d }; };
-const address = () => /^https?:$/.test(location.protocol) ? (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '') : 'Bible Track';
+const address = () => /^https?:$/.test(location.protocol) ? (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '') : 'Bible Bookcase';
 
 function drawShelves() {
   const p = pal(), [c, x] = sheet(1080, 1920, p.bg), n = booksRead();
@@ -482,7 +483,7 @@ function settingsScreen() {
   };
   $('#ver').onchange = e => { state.version = e.target.value; save(); };
   $('#out').onclick = async () => {
-    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, palette: state.palette, version: state.version })], 'bible-track-backup.json', { type: 'application/json' });
+    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, palette: state.palette, version: state.version })], 'bible-bookcase-backup.json', { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
     toast('Backup saved to your downloads');
   };
@@ -495,11 +496,11 @@ function settingsScreen() {
       const add = clean(d.read), old = chaptersRead();
       for (const id in add) state.read[id] = [...new Set([...(state.read[id] || []), ...add[id]])].sort((a, b) => a - b);
       save(); toast(`Backup restored, ${plural(chaptersRead() - old, 'chapter')} added`);
-    } catch (err) { toast('That file isn’t a Bible Track backup. Choose the file named bible-track-backup.'); }
+    } catch (err) { toast('That file isn’t a Bible Bookcase backup. Choose the file named bible-bookcase-backup.'); }
   };
   $('#tell').onclick = () => {
     const url = location.href.split('#')[0];
-    if (navigator.share) navigator.share({ title: 'Bible Track', url }).catch(() => {});
+    if (navigator.share) navigator.share({ title: 'Bible Bookcase', url }).catch(() => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast(url));
     else toast(url);
   };

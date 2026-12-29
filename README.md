@@ -1,4 +1,4 @@
-# Bible Track
+# Bible Bookcase
 
 Track every chapter of the Bible you've read, in any order, at any pace.
 
