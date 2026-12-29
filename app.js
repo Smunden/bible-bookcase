@@ -220,8 +220,8 @@ const grow = id => 1 + Math.min(BOOKS[id].n, 80) / 45;
 
 function shelfScreen() {
   const n = chaptersRead();
-  view.innerHTML = `<div class="top"><h1 class="logo"><img src="logo-${lum(pal().bg) < .2 ? 'white' : 'navy'}.svg" width="1500" height="214" alt="Bible Bookcase"></h1><div class="icons">${shareButton('Share my bookcase')}${settingsButton}</div></div>
-    <p>${n ? `<b>${booksRead()} of 66 books</b> finished, ${n.toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters read` : 'Read every word, in any order, at any pace. Tap a book, then tap each chapter you’ve read.'}</p>
+  view.innerHTML = `<div class="top"><h1 class="logo"><img src="logo-${lum(pal().bg) < .2 ? 'white' : 'navy'}.svg" width="1500" height="214" alt="Bible Bookcase"></h1><div class="icons">${settingsButton}</div></div>
+    <div class="progress"><p>${n ? `<b>${booksRead()} of 66 books</b>, ${n.toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters read` : 'Read every word, in any order, at any pace. Tap a book, then tap each chapter you’ve read.'}</p>${n ? shareButton('Share my progress') : ''}</div>
     <div class="shelves">${SHELVES.map((s, i) => `<section style="${vars(i)}" aria-label="${s.name}">
       <div class="books">${s.ids.map(id => {
         const b = BOOKS[id], d = done(id);
@@ -473,11 +473,11 @@ function settingsScreen() {
     <h2>Colors</h2><div class="pals">${Object.entries(PALETTES).map(([k, [name, bg, ink, c]]) => `<button class="pal" data-p="${k}" aria-pressed="${k === state.palette}" style="background:${bg};color:${ink}"><div>${c.split(' ').map((h, i) => `<i style="background:${h};height:${72 + i * 5 % 4 * 9}%"></i>`).join('')}</div>${name}</button>`).join('')}</div>
     <h2>Bible translation</h2><p id="vl">YouVersion links open in this translation.</p>
     <div class="row"><select id="ver" aria-labelledby="vl">${VERSIONS.map(([v, n]) => `<option value="${v}"${v === state.version ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+    <h2>Tell a friend</h2><p>They’ll get their own bookcase. Nobody can see your reading unless you share a picture.</p>
+    <div class="row"><button id="tell">Share the app link</button></div>
     <h2>Put it on your phone</h2><p>On iPhone, open this page in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome, tap the menu, then Add to Home screen. Do this before you start marking chapters, because the Home Screen copy can keep its own separate progress.</p>
     <h2>Backup</h2><p>Your reading is saved only on this device. Save a backup file now and then, or use one to move to a new phone. Restoring adds the backup’s chapters to what’s already here.</p>
     <div class="row"><button id="out">Save a backup</button><button id="in">Restore a backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
-    <h2>Tell a friend</h2><p>They’ll get their own bookcase. Nobody can see your reading unless you share a picture.</p>
-    <div class="row"><button id="tell">Share the app link</button></div>
     <h2>About the verses</h2><p>The verses that appear when you mark a chapter or finish a book are from the Berean Standard Bible.</p>
     <h2>Start over</h2><p>This clears every chapter you’ve marked on this device.</p>
     <div class="row"><button id="wipe">Clear all my reading</button></div>`;
