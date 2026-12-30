@@ -483,18 +483,21 @@ function drawProgress(id) {
 
 // ---------- settings ----------
 function settingsScreen() {
+  // The Home Screen steps only matter in a browser, and only the steps for this phone.
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), android = /Android/.test(navigator.userAgent);
+  const steps = [!android && '<b>iPhone:</b> in Safari, tap Share, then Add to Home Screen.', !apple && '<b>Android:</b> in Chrome, tap the menu, then Add to Home screen.'].filter(Boolean).map(t => `<p>${t}</p>`).join('');
   view.innerHTML = `<div class="top bar">${backArrow}<h1>Settings</h1></div>
-    <h2>Colors</h2><div class="pals">${Object.entries(PALETTES).map(([k, [name, bg, ink, c]]) => `<button class="pal" data-p="${k}" aria-pressed="${k === state.palette}" style="background:${bg};color:${ink}"><div>${c.split(' ').map((h, i) => `<i style="background:${h};height:${72 + i * 5 % 4 * 9}%"></i>`).join('')}</div>${name}</button>`).join('')}</div>
-    <h2>Bible translation</h2><p id="vl">YouVersion links open in this translation.</p>
-    <div class="row"><select id="ver" aria-labelledby="vl">${VERSIONS.map(([v, n]) => `<option value="${v}"${v === state.version ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
-    <h2>Tell a friend</h2><p>They’ll get their own bookcase. Nobody can see your reading unless you share a picture.</p>
-    <div class="row"><button id="tell">Share the app link</button></div>
-    <h2>Put it on your phone</h2><p>On iPhone, open this page in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome, tap the menu, then Add to Home screen. Do this before you start marking chapters, because the Home Screen copy can keep its own separate progress.</p>
-    <h2>Backup</h2><p>Your reading is saved only on this device. Save a backup file now and then, or use one to move to a new phone. Restoring adds the backup’s chapters to what’s already here.</p>
+    <button class="shareapp" id="tell">Share Bible Bookcase${ICON}</button>
+    ${installed ? '' : `<h2>Get started</h2><h3>Add it to your Home Screen</h3>${steps}<p>Do this first. Chapters you mark here may not carry over.</p>`}
+    <h2>Make it yours</h2>
+    <h3>Theme Color</h3><div class="pals">${Object.entries(PALETTES).map(([k, [name, bg, ink, c]]) => `<button class="pal" data-p="${k}" aria-pressed="${k === state.palette}" style="background:${bg};color:${ink}"><div>${c.split(' ').map((h, i) => `<i style="background:${h};height:${72 + i * 5 % 4 * 9}%"></i>`).join('')}</div>${name}</button>`).join('')}</div>
+    <div class="line"><label for="ver"><b>Bible translation</b><br>For YouVersion links</label><select id="ver">${VERSIONS.map(([v, n]) => `<option value="${v}"${v === state.version ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+    <h2>Your reading</h2>
+    <h3>Backup</h3><p>Your reading is saved only on this device.</p>
     <div class="row"><button id="out">Save a backup</button><button id="in">Restore a backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
-    <h2>About the verses</h2><p>The verses that appear when you mark a chapter or finish a book are from the Berean Standard Bible.</p>
-    <h2>Start over</h2><p>This clears every chapter you’ve marked on this device.</p>
-    <div class="row"><button id="wipe">Clear all my reading</button></div>`;
+    <button class="quietlink" id="wipe">Clear all my reading</button>
+    <p class="credit">Verses are from the Berean Standard Bible.</p>`;
   view.querySelector('.pals').onclick = e => {
     const b = e.target.closest('.pal'); if (!b) return;
     state.palette = b.dataset.p; save(); paint();
