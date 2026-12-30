@@ -408,11 +408,11 @@ function spineRow(x, ids, left, base, width, height, look, maxW, center) {
   });
 }
 const colored = id => { const s = shades(BOOKS[id].shelf), d = done(id); return { bg: d ? s.full : s.tint, fg: d ? s.on : pal().ink, part: d ? '' : s.part, frac: got(id) / BOOKS[id].n, done: d }; };
-const address = () => /^https?:$/.test(location.protocol) ? (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '') : 'mybiblebookcase.app';
+const address = () => /^https?:$/.test(location.protocol) ? (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '') : 'biblebookcase.app';
 // The last line of every shared picture.
-// A QR code for https://mybiblebookcase.app, one hex number per row of 25 squares.
+// A QR code for https://biblebookcase.app, one hex number per row of 25 squares.
 // If the address ever changes, this has to be made again.
-const QR = '1fd527f 1051b41 174965d 174195d 174325d 1044541 1fd557f e100 87a383 525ddc 1dffd43 1316bd8 3eda6e 163b348 14f3a4c 1316157 11d0ff5 1451e 1fdb956 104e91f 174bff2 1745a9d 1744c69 105a4c0 1fc4b7f'.split(' ').map(r => parseInt(r, 16).toString(2).padStart(25, '0'));
+const QR = '1fd6d7f 105f141 174d05d 174565d 174fb5d 1044e41 1fd557f 2b00 870483 cb555c 66d2d3 1b34418 5f5dfe 1a92618 10df40c 1718c57 15d85f5 13f1e 1fdf556 104791d 174cdf2 1748a55 1749ead 1056420 1fc477f'.split(' ').map(r => parseInt(r, 16).toString(2).padStart(25, '0'));
 function drawInvite(x, bottom, edge = 80) {
   // Black on a white square in every theme, so any camera can read it.
   const cell = 6, quiet = 15, size = 25 * cell + quiet * 2, left = 1080 - edge - size, top = bottom - size, ink = x.fillStyle;
