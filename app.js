@@ -676,10 +676,15 @@ function badgesScreen(which) {
   };
   view.innerHTML = `<div class="top bar">${archive ? backArrow.replace('#/', '#/badges').replaceAll('Back to bookcase', 'Back to badges') : backArrow}<h1>${archive ? 'Archived badges' : 'Badges'}</h1>${sample || archive ? '' : '<a class="barlink" href="#/badges/archive" aria-label="Archived badges">Archive</a>'}</div>${mine().length ? `${metalPaint}
     <div class="sort"><p class="hint">${sample ? '' : `Touch and hold a badge to ${archive ? 'move it back' : 'archive'} or delete it.`}</p><select id="order" aria-label="Sort badges"><option value="new">Last to first</option><option value="old">First to last</option></select></div>
-    <ul class="badges"></ul>` : `<p>${archive ? 'Nothing here yet. On the Badges page, touch and hold a badge to archive it.' : 'Finish a book, a section or the whole Bible to earn a badge.'}</p>`}`;
+    <div class="badges"></div>` : `<p>${archive ? 'Nothing here yet. On the Badges page, touch and hold a badge to archive it.' : 'Finish a book, a section or the whole Bible to earn a badge.'}</p>`}`;
   if (!mine().length) return;
   let newest = true;
-  const show = () => { const l = mine(); $('.badges').innerHTML = (newest ? l.reverse() : l).map(badge).join(''); view.querySelectorAll('.ribbon.gold').forEach(shimmer); };
+  const show = () => {
+    const list = mine(), years = new Map(); if (newest) list.reverse();
+    for (const b of list) { const y = new Date(b.t).getFullYear(); years.set(y, [...(years.get(y) || []), b]); }
+    $('.badges').innerHTML = [...years].map(([y, l]) => `<h2>${y}</h2><ul>${l.map(badge).join('')}</ul>`).join('');
+    view.querySelectorAll('.ribbon.gold').forEach(shimmer);
+  };
   $('#order').onchange = e => { newest = e.target.value === 'new'; show(); };
   $('.badges').onclick = e => { if (e.target.closest('.gold')) askToTilt(); };
   if (!sample) onHold($('.badges'), 'li', li => {
