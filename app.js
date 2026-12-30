@@ -173,7 +173,7 @@ function logo() {
 // ---------- saved progress ----------
 // Keeps the app’s first name on purpose: changing this would lose everyone’s saved reading.
 const KEY = 'bible-track:v1';
-const state = { read: {}, palette: 'glass', version: '111', queue: [] };
+const state = { read: {}, notes: {}, palette: 'glass', version: '111', queue: [] };
 function clean(raw) {
   const out = {};
   for (const id of ALL) {
@@ -184,24 +184,41 @@ function clean(raw) {
   }
   return out;
 }
+// Notes are kept as { GEN: { 3: 'what I noticed' } }.
+function cleanNotes(raw) {
+  const out = {};
+  for (const id of ALL) {
+    const list = raw && raw[id]; if (!list || typeof list !== 'object') continue;
+    for (let c = 1; c <= BOOKS[id].n; c++) if (typeof list[c] === 'string' && list[c].trim()) (out[id] = out[id] || {})[c] = list[c];
+  }
+  return out;
+}
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY)) || {};
-    state.read = clean(s.read);
+    state.read = clean(s.read); state.notes = cleanNotes(s.notes);
     if (Array.isArray(s.queue)) state.queue = s.queue.filter(i => VERSES[i]);
     if (PALETTES[s.palette]) state.palette = s.palette;
     if (VERSIONS.some(v => v[0] === s.version)) state.version = s.version;
   } catch (e) { /* first visit, or storage is off */ }
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch (e) { toast('This browser isn’t saving your reading. Turn off private browsing and try again.'); }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+  catch (e) { toast('This browser isn’t saving your reading. Turn off private browsing and try again.'); return false; }
 }
 const got = id => (state.read[id] || []).length;
 const done = id => got(id) === BOOKS[id].n;
 const allDone = ids => ids.every(done);
 const chaptersRead = () => ALL.reduce((s, b) => s + got(b), 0);
 const booksRead = () => ALL.filter(done).length;
+const noteOn = (id, c) => (state.notes[id] || {})[c] || '';
+const noteCount = () => Object.values(state.notes).reduce((s, l) => s + Object.keys(l).length, 0);
+function setNote(id, c, text) {
+  const list = { ...state.notes[id] };
+  if (text.trim()) list[c] = text; else delete list[c];
+  if (Object.keys(list).length) state.notes[id] = list; else delete state.notes[id];
+  return save();
+}
 const plural = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
 
 // ---------- screens ----------
@@ -293,6 +310,7 @@ function bookScreen(id) {
   view.innerHTML = `<div class="page${slide ? (slide > 0 ? ' fromright' : ' fromleft') : ''}">
     <div style="${vars(b.shelf)}">
     <div class="top bar">${backArrow}<div class="head"><h1>${b.name}</h1><p id="count"></p></div>${shareButton(`Share ${b.name}`)}</div>
+    <p class="hint">Touch and hold a chapter to add a note.</p>
     <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => `<button class="ch" data-c="${i + 1}" aria-label="Chapter ${i + 1}">${i + 1}</button>`).join('')}</div>
     <div class="yv"><label for="yvc">Read in the YouVersion Bible app</label>
       <select id="yvc">${Array.from({ length: b.n }, (_, i) => `<option value="${i + 1}">${id === 'PSA' ? 'Psalm' : 'Chapter'} ${i + 1}</option>`).join('')}</select>
@@ -303,6 +321,7 @@ function bookScreen(id) {
   const refresh = () => {
     const read = new Set(state.read[id] || []);
     view.querySelectorAll('.ch').forEach(x => x.setAttribute('aria-pressed', read.has(+x.dataset.c)));
+    markNotes(id);
     $('#count').textContent = done(id) ? `You’ve read ${b.n === 1 ? 'the whole book' : `all ${b.n} chapters`}` : `${read.size} of ${plural(b.n, 'chapter')} read`;
     $('#whole').textContent = done(id) ? 'Clear this book' : 'Mark the whole book read';
     let next = 1; while (read.has(next) && next < b.n) next++;
@@ -322,7 +341,10 @@ function bookScreen(id) {
     else hidePraise();
     if (undoable) toast(`${b.name} cleared`, 'Undo', () => { state.read[id] = before; save(); if (location.hash === '#/book/' + id) refresh(); else route(); });
   };
-  view.querySelector('.grid').onclick = e => {
+  const grid = view.querySelector('.grid');
+  holdForNote(grid, id);
+  grid.onclick = e => {
+    if (held) { held = false; return; } // the finger lifting after a long touch isn't a tap
     const c = +(e.target.closest('.ch') || { dataset: {} }).dataset.c; if (!c) return;
     const s = new Set(state.read[id] || []); s.has(c) ? s.delete(c) : s.add(c);
     change([...s].sort((x, y) => x - y));
@@ -330,6 +352,76 @@ function bookScreen(id) {
   $('#whole').onclick = () => done(id) ? change([], true) : change(Array.from({ length: b.n }, (_, i) => i + 1));
   sel.onchange = link; refresh();
 }
+
+// ---------- notes: touch and hold a chapter ----------
+const chapterName = (id, c) => BOOKS[id].n === 1 ? BOOKS[id].name : `${id === 'PSA' ? 'Psalm' : BOOKS[id].name} ${c}`;
+function markNotes(id) {
+  view.querySelectorAll('.ch').forEach(x => {
+    const c = x.dataset.c, has = !!noteOn(id, c);
+    x.classList.toggle('noted', has); x.setAttribute('aria-label', `Chapter ${c}${has ? ', has a note' : ''}`);
+  });
+}
+let held = false;
+function holdForNote(grid, id) {
+  let timer, from = null;
+  const stop = () => { clearTimeout(timer); from = null; };
+  const open = ch => { stop(); held = true; touch = null; openNote(id, +ch.dataset.c); };
+  grid.addEventListener('pointerdown', e => {
+    stop(); held = false;
+    const ch = e.target.closest('.ch'); if (!ch || !e.isPrimary || e.button) return;
+    from = { x: e.clientX, y: e.clientY }; timer = setTimeout(() => open(ch), 480);
+  });
+  grid.addEventListener('pointermove', e => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10) stop(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => grid.addEventListener(n, stop));
+  // Lifting the finger mustn't also tap whatever part of the note is now underneath it.
+  grid.addEventListener('touchend', e => { if (held && e.cancelable) e.preventDefault(); }, { passive: false });
+  // Right-click and the keyboard's menu key open the note too. On phones this keeps the system menu away.
+  grid.addEventListener('contextmenu', e => { const ch = e.target.closest('.ch'); if (!ch) return; e.preventDefault(); if (!note.open) open(ch); });
+}
+const note = document.createElement('dialog');
+note.id = 'note'; note.setAttribute('aria-labelledby', 'notefor');
+note.innerHTML = '<div class="sheet"><h2 id="notefor" tabindex="-1"></h2><textarea aria-label="Note" placeholder="Write a note"></textarea><p class="trouble" role="alert"></p><div class="ends"><button class="quietlink" id="nonote">Delete note</button><button class="btn main" id="noted">Done</button></div></div>';
+document.body.append(note);
+const noteText = note.querySelector('textarea');
+let noteAt = null, noteOpened = 0;
+function openNote(id, c) {
+  hidePraise(); $('#toast').classList.remove('on');
+  noteAt = [id, c]; noteOpened = Date.now();
+  note.style.cssText = vars(BOOKS[id].shelf); fitNote();
+  $('#notefor').textContent = chapterName(id, c); note.querySelector('.trouble').textContent = '';
+  noteText.value = noteOn(id, c); $('#nonote').hidden = !noteText.value;
+  document.documentElement.classList.add('noting');
+  if (note.showModal) note.showModal(); else note.setAttribute('open', '');
+  noteText.scrollTop = 0; $('#notefor').focus();
+  // A new note is ready to type in; a saved one opens for reading, without the keyboard in the way.
+  if (!noteText.value) {
+    noteText.focus();
+    addEventListener('touchend', () => { if (note.open && !noteText.value) noteText.focus(); }, { once: true }); // iPhones only bring up the keyboard from a touch
+  }
+}
+function closeNote() { if (!note.open) return; if (note.close) note.close(); else { note.removeAttribute('open'); noteClosed(); } }
+function noteClosed() { document.documentElement.classList.remove('noting'); held = false; noteAt = null; }
+note.addEventListener('close', noteClosed);
+// Saved with every letter, so nothing is lost if the app is closed partway through.
+noteText.addEventListener('input', () => {
+  if (!noteAt) return;
+  const ok = setNote(...noteAt, noteText.value);
+  note.querySelector('.trouble').textContent = ok ? '' : 'This note isn’t being saved. Copy it somewhere safe, then turn off private browsing.';
+  $('#nonote').hidden = !noteText.value.trim(); markNotes(noteAt[0]);
+});
+$('#noted').onclick = closeNote;
+$('#nonote').onclick = () => {
+  const [id, c] = noteAt, was = noteText.value;
+  setNote(id, c, ''); markNotes(id); closeNote();
+  toast('Note deleted', 'Undo', () => { setNote(id, c, was); if (location.hash === '#/book/' + id) markNotes(id); });
+};
+note.addEventListener('click', e => { if (e.target === note && Date.now() - noteOpened > 700) closeNote(); });
+// Keeps the whole note above the on-screen keyboard.
+function fitNote() {
+  const v = window.visualViewport; if (!v) return;
+  note.style.setProperty('--room', v.height + 'px'); note.style.setProperty('--from', v.offsetTop + 'px');
+}
+if (window.visualViewport) ['resize', 'scroll'].forEach(n => visualViewport.addEventListener(n, () => { if (note.open) fitNote(); }));
 
 const group = id => GROUPS.find(g => g.id === id);
 const isDone = id => BOOKS[id] ? done(id) : !!group(id) && allDone(group(id).ids);
@@ -495,6 +587,7 @@ function drawProgress(id) {
 }
 
 // ---------- settings ----------
+const tally = (chapters, notes) => [(chapters || !notes) && plural(chapters, 'chapter'), notes && plural(notes, 'note')].filter(Boolean).join(' and ');
 function settingsScreen() {
   // The Home Screen steps only matter in a browser, and only the steps for this phone.
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -507,7 +600,7 @@ function settingsScreen() {
     <h3>Theme Color</h3><div class="pals">${Object.entries(PALETTES).map(([k, [name, bg, ink, c]]) => `<button class="pal" data-p="${k}" aria-pressed="${k === state.palette}" style="background:${bg};color:${ink}"><div>${c.split(' ').map((h, i) => `<i style="background:${h};height:${72 + i * 5 % 4 * 9}%"></i>`).join('')}</div>${name}</button>`).join('')}</div>
     <div class="line"><label for="ver"><b>Bible translation</b><br>For YouVersion links</label><select id="ver">${VERSIONS.map(([v, n]) => `<option value="${v}"${v === state.version ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
     <h2>Your reading</h2>
-    <h3>Backup</h3><p>Your reading is saved only on this device.</p>
+    <h3>Backup</h3><p>Your reading and notes are saved only on this device.</p>
     <div class="row"><button id="out">Save a backup</button><button id="in">Restore a backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
     <button class="quietlink" id="wipe">Clear all my reading</button>
     <p class="credit">Verses are from the Berean Standard Bible.</p>`;
@@ -518,12 +611,12 @@ function settingsScreen() {
   };
   $('#ver').onchange = e => { state.version = e.target.value; save(); };
   $('#out').onclick = async () => {
-    const n = chaptersRead();
-    if (!n) return toast('There’s nothing to back up yet. No chapters are marked here.');
+    const n = chaptersRead(), notes = noteCount();
+    if (!n && !notes) return toast('There’s nothing to back up yet. No chapters are marked here.');
     const day = new Date(), stamp = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(v => String(v).padStart(2, '0')).join('-');
-    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, palette: state.palette, version: state.version })], `bible-bookcase-backup-${stamp}.json`, { type: 'application/json' });
+    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, notes: state.notes, palette: state.palette, version: state.version })], `bible-bookcase-backup-${stamp}.json`, { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
-    toast(`Backup made with ${plural(n, 'chapter')}`);
+    toast(`Backup made with ${tally(n, notes)}`);
   };
   $('#in').onclick = () => $('#file').click();
   $('#file').onchange = async e => {
@@ -531,11 +624,16 @@ function settingsScreen() {
     e.target.value = '';
     try {
       const d = JSON.parse(await f.text()); if (d.app !== 'bible-track') throw 0;
-      const add = clean(d.read), old = chaptersRead();
-      if (!Object.keys(add).length) return toast('That backup is empty. Look for an older backup file.');
+      const add = clean(d.read), notes = cleanNotes(d.notes), old = chaptersRead(); let newNotes = 0;
+      if (!Object.keys(add).length && !Object.keys(notes).length) return toast('That backup is empty. Look for an older backup file.');
       for (const id in add) state.read[id] = [...new Set([...(state.read[id] || []), ...add[id]])].sort((a, b) => a - b);
+      // A note never replaces a different one already here: both are kept.
+      for (const id in notes) for (const c in notes[id]) {
+        const here = noteOn(id, c), saved = notes[id][c]; if (here.includes(saved)) continue;
+        (state.notes[id] = state.notes[id] || {})[c] = !here || saved.includes(here) ? saved : here + '\n\n' + saved; newNotes++;
+      }
       save(); const more = chaptersRead() - old;
-      toast(more ? `Backup restored, ${plural(more, 'chapter')} added` : 'Everything in that backup is already here');
+      toast(more || newNotes ? `Backup restored, ${tally(more, newNotes)} added` : 'Everything in that backup is already here');
     } catch (err) { toast('That file isn’t a Bible Bookcase backup. Choose the file named bible-bookcase-backup.'); }
   };
   $('#tell').onclick = () => {
@@ -547,7 +645,7 @@ function settingsScreen() {
   $('#wipe').onclick = () => {
     if (!chaptersRead()) return toast('There’s nothing marked yet');
     const old = state.read; state.read = {}; save();
-    toast('All reading cleared', 'Undo', () => { state.read = old; save(); route(); });
+    toast(noteCount() ? 'All reading cleared. Your notes are still here.' : 'All reading cleared', 'Undo', () => { state.read = old; save(); route(); });
   };
 }
 
@@ -586,7 +684,7 @@ $('#praise').onclick = hidePraise;
 let shelfScroll = 0, last = '';
 addEventListener('scroll', () => { if (last === 'shelf') shelfScroll = scrollY; }, { passive: true });
 function route() {
-  hidePraise();
+  hidePraise(); closeNote();
   clearTimeout(celebrateTimer);
   const [, page, id] = location.hash.split('/');
   last = '';

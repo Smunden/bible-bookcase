@@ -48,12 +48,30 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 
 /* chapters */
 .head{border-left:12px solid var(--full);padding-left:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px;margin-top:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px;margin-top:10px}
 .ch{min-height:54px;padding:0;border:0;border-radius:6px;background:var(--tint);font-size:20px;font-weight:500}
 .ch[aria-pressed=true]{background:var(--full);color:var(--on);font-weight:800}
 .ch:active{transform:scale(.94)}
 .yv{margin-top:22px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .yv label{flex-basis:100%}
+
+/* notes */
+.grid{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.ch{position:relative;overflow:hidden}
+.ch.noted::after{content:"";position:absolute;top:0;right:0;width:15px;height:15px;background:currentColor;clip-path:polygon(0 0,100% 0,100% 100%)}
+.hint{margin:12px 0 0;font-size:16px;color:var(--quiet)}
+.noting{overflow:hidden}
+#note{position:fixed;inset:var(--from,0px) 0 auto;margin:0 auto;width:100%;max-width:560px;max-height:none;height:min(460px,var(--room,100vh));padding:calc(12px + env(safe-area-inset-top)) 12px 12px;border:0;background:none;color:var(--ink);overflow:hidden}
+#note::backdrop{background:rgba(8,10,20,.6)}
+.sheet{height:100%;display:flex;flex-direction:column;padding:14px 16px;border-radius:8px;background:var(--bg);border-top:12px solid var(--full)}
+.sheet h2{margin:0 0 10px;font-size:26px;outline:0}
+.sheet textarea{flex:1;min-height:0;width:100%;resize:none;padding:10px 12px;border:2px solid var(--line);border-radius:6px;background:none;color:inherit;font:500 19px/1.45 "Alegreya Sans",system-ui,sans-serif;overscroll-behavior:contain}
+.sheet textarea:focus{outline:0;border-color:var(--ink)}
+.sheet textarea::placeholder{color:var(--quiet);opacity:1}
+.trouble{margin:8px 0 0;font-size:16px;font-weight:800}.trouble:empty{display:none}
+.ends{display:flex;align-items:center;margin-top:12px}
+.ends .quietlink{margin:0}.ends .main{margin-left:auto}
+.quietlink[hidden]{display:none}
 
 /* share */
 /* page header: the arrow and page name stay in view while you scroll */
