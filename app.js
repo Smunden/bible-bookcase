@@ -408,14 +408,20 @@ function spineRow(x, ids, left, base, width, height, look, maxW, center) {
   });
 }
 const colored = id => { const s = shades(BOOKS[id].shelf), d = done(id); return { bg: d ? s.full : s.tint, fg: d ? s.on : pal().ink, part: d ? '' : s.part, frac: got(id) / BOOKS[id].n, done: d }; };
-const address = () => /^https?:$/.test(location.protocol) ? (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '') : 'smunden.github.io/bible-bookcase';
+const address = () => /^https?:$/.test(location.protocol) ? (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '') : 'mybiblebookcase.app';
 // The last line of every shared picture.
-function drawInvite(x, y) {
-  const parts = [['Get your bookcase at ', 500], [address(), 800]], font = w => { x.font = `${w} 32px ${SANS}`; };
-  const widths = parts.map(([t, w]) => { font(w); return x.measureText(t).width; });
-  let left = 540 - (widths[0] + widths[1]) / 2;
-  x.textAlign = 'left';
-  parts.forEach(([t, w], i) => { font(w); x.fillText(t, left, y); left += widths[i]; });
+// A QR code for https://mybiblebookcase.app, one hex number per row of 25 squares.
+// If the address ever changes, this has to be made again.
+const QR = '1fd527f 1051b41 174965d 174195d 174325d 1044541 1fd557f e100 87a383 525ddc 1dffd43 1316bd8 3eda6e 163b348 14f3a4c 1316157 11d0ff5 1451e 1fdb956 104e91f 174bff2 1745a9d 1744c69 105a4c0 1fc4b7f'.split(' ').map(r => parseInt(r, 16).toString(2).padStart(25, '0'));
+function drawInvite(x, bottom, edge = 80) {
+  // Black on a white square in every theme, so any camera can read it.
+  const cell = 6, quiet = 15, size = 25 * cell + quiet * 2, left = 1080 - edge - size, top = bottom - size, ink = x.fillStyle;
+  x.fillStyle = '#FFFFFF'; x.beginPath(); x.roundRect ? x.roundRect(left, top, size, size, 10) : x.rect(left, top, size, size); x.fill();
+  x.fillStyle = '#10162B';
+  QR.forEach((row, r) => [...row].forEach((on, c) => { if (on === '1') x.fillRect(left + quiet + c * cell, top + quiet + r * cell, cell, cell); }));
+  x.fillStyle = ink; x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.font = `500 36px ${SANS}`; x.fillText('Get your bookcase at', edge, top + size / 2 - 10);
+  x.font = `800 48px ${SANS}`; x.fillText(address(), edge, top + size / 2 + 42);
 }
 
 function drawShelves() {
@@ -425,11 +431,11 @@ function drawShelves() {
   x.font = `500 40px ${SANS}`;
   x.fillText(`${chaptersRead().toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters of the Bible read`, 60, 196);
   SHELVES.forEach((s, i) => {
-    const base = 390 + i * 197;
+    const base = 376 + i * 186;
     spineRow(x, s.ids, 64, base, 952, 160, colored, 270);
     x.fillStyle = p.ink; x.fillRect(60, base, 960, 9);
   });
-  drawInvite(x, 1862);
+  drawInvite(x, 1892, 60);
   return c;
 }
 function wrap(x, text, width) {
@@ -446,7 +452,7 @@ function drawFinished(id) {
   let y = 150 + size * .98; for (const l of lines) { x.fillText(l, 74, y); y += size; }
   const ch = ids.reduce((s, b) => s + BOOKS[b].n, 0);
   x.font = `500 44px ${SANS}`; x.fillText(ids.length > 1 ? `${ids.length} books, ${plural(ch, 'chapter')}` : plural(ch, 'chapter'), 80, y - size + 84);
-  const top = y - size + 130, floor = 1225;
+  const top = y - size + 130, floor = 1112;
   if (big) {
     const shelves = SHELVES.filter(s => ids.includes(s.ids[0])), step = (floor - top) / shelves.length;
     shelves.forEach((s, i) => { const b = top + step * (i + 1); spineRow(x, s.ids.filter(i => ids.includes(i)), 84, b, 912, step - 24, colored, 270); x.fillStyle = fg; x.fillRect(80, b, 920, 7); });
@@ -463,7 +469,7 @@ function drawFinished(id) {
     spineRow(x, ids, 90, floor, 900, Math.min(floor - top, ids.length > 1 ? 560 : 620), () => ({ bg: fg, fg: contrast(fg, color) >= 4.5 ? color : on(fg), done: true }), 190, true);
     x.fillStyle = fg; x.fillRect(80, floor, 920, 12);
   }
-  x.fillStyle = fg; drawInvite(x, 1300);
+  x.fillStyle = fg; drawInvite(x, 1322);
   return c;
 }
 
@@ -476,7 +482,7 @@ function drawProgress(id) {
   let size = 154; do { size -= 4; x.font = `800 ${size}px ${SERIF}`; } while (x.measureText(b.name).width > 920);
   x.fillText(b.name, 76, 158 + size);
   x.font = `500 44px ${SANS}`; x.fillText(n ? `${n} of ${plural(b.n, 'chapter')} read` : plural(b.n, 'chapter'), 80, 238 + size);
-  const top = 296 + size, H = 1235 - top; let cell = 0, cols = 1;
+  const top = 296 + size, H = 1112 - top; let cell = 0, cols = 1;
   for (let k2 = 1; k2 <= 15; k2++) { const w = Math.min(920 / k2, H / Math.ceil(b.n / k2), 190); if (w > cell) { cell = w; cols = k2; } }
   const gap = Math.max(5, cell * .09); x.textAlign = 'center'; x.textBaseline = 'middle';
   for (let i = 0; i < b.n; i++) {
@@ -484,7 +490,7 @@ function drawProgress(id) {
     x.fillStyle = d ? k.full : k.tint; x.beginPath(); x.roundRect ? x.roundRect(l, t, w, w, w * .1) : x.rect(l, t, w, w); x.fill();
     x.fillStyle = d ? k.on : p.ink; x.font = `${d ? 800 : 500} ${w * .42}px ${SANS}`; x.fillText(i + 1, l + w / 2, t + w * .53);
   }
-  x.textBaseline = 'alphabetic'; x.fillStyle = p.ink; drawInvite(x, 1300);
+  x.textBaseline = 'alphabetic'; x.fillStyle = p.ink; drawInvite(x, 1322);
   return c;
 }
 
