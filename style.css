@@ -74,11 +74,9 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 .quietlink[hidden]{display:none}
 
 /* badges: always four across */
-.sort{display:flex;max-width:520px;margin:12px 0 22px;border:2px solid var(--ink);border-radius:8px;overflow:hidden}
-.sort button{flex:1;min-height:44px;padding:6px;border:0;border-radius:0}
-.sort button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.sort button:focus-visible{outline-offset:-5px;outline-color:currentColor}
-.sort+.hint{margin:-8px 0 18px}
+.sort{display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:520px;margin:10px 0 20px}
+.sort .hint{margin:0;line-height:1.25}
+.sort select{flex:none;min-height:40px;font-size:16px;padding:4px 6px}
 .badges{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 8px;max-width:520px}
 .badges a,.badges div{-webkit-touch-callout:none;display:flex;flex-direction:column;align-items:center;color:inherit;text-decoration:none;text-align:center;border-radius:6px}
 .badges b{margin-top:6px;font-size:clamp(11.5px,3.75vw,15px);line-height:1.1}
