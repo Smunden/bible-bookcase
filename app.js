@@ -218,7 +218,7 @@ function award() {
   let now = Date.now(), any = false; // a step apart, so a section always comes after the book that finished it
   for (const id of BADGES) {
     const have = badgesFor(id);
-    if (!isDone(id)) { if (!have.length) { delete state.last[id]; delete state.finished[id]; } continue; }
+    if (!isDone(id)) { if (!state.badges.some(b => b.id === id && b.t > (state.last[id] || 0) - DAY)) { delete state.last[id]; delete state.finished[id]; } continue; }
     if (BOOKS[id] && !state.finished[id]) { state.finished[id] = now++; any = true; }
     // A section, or the whole Bible, is earned again only once every book in it has been read again.
     const since = BOOKS[id] ? state.finished[id] : Math.min(...group(id).ids.map(b => state.finished[b]));
@@ -268,7 +268,7 @@ let celebrate = false, alsoFinished = '', celebrateTimer;
 
 function paint() {
   const p = pal(), r = document.documentElement.style;
-  r.setProperty('--bg', p.bg); r.setProperty('--ink', p.ink);
+  r.setProperty('--first', p.bg); r.setProperty('--bg', p.bg); r.setProperty('--ink', p.ink);
   r.setProperty('--line', mix(p.ink, p.bg, .3)); r.setProperty('--quiet', mix(p.ink, p.bg, .78));
   $('meta[name=theme-color]').content = p.bg;
   const dark = lum(p.bg) < .2;
@@ -674,11 +674,10 @@ function badgesScreen(which) {
     const inside = `${art(b)}<b>${called(b)}</b><time>${monthYear(b.t)}</time>`;
     return `<li data-id="${b.id}" data-t="${b.t}">${sample ? `<div>${inside}</div>` : `<a href="#/share/${b.id}" draggable="false">${inside}</a>`}</li>`;
   };
-  const stored = sample || archive ? 0 : state.badges.filter(b => b.old).length;
-  view.innerHTML = `<div class="top bar">${archive ? backArrow.replace('#/', '#/badges').replaceAll('Back to bookcase', 'Back to badges') : backArrow}<h1>${archive ? 'Archived badges' : 'Badges'}</h1></div>${mine().length ? `${metalPaint}
+  view.innerHTML = `<div class="top bar">${archive ? backArrow.replace('#/', '#/badges').replaceAll('Back to bookcase', 'Back to badges') : backArrow}<h1>${archive ? 'Archived badges' : 'Badges'}</h1>${sample || archive ? '' : '<a class="barlink" href="#/badges/archive" aria-label="Archived badges">Archive</a>'}</div>${mine().length ? `${metalPaint}
     <div class="sort" role="group" aria-label="Sort badges"><button data-s="new" aria-pressed="true">Last to first</button><button data-s="old" aria-pressed="false">First to last</button></div>
-    <p class="hint">Touch and hold a badge to delete it.</p>
-    <ul class="badges"></ul>` : `<p>${archive ? 'No archived badges.' : 'Finish a book, a section or the whole Bible to earn a badge.'}</p>`}${stored ? `<a class="quietlink" href="#/badges/archive">Archived badges (${stored})</a>` : ''}`;
+    ${sample ? '' : `<p class="hint">Touch and hold a badge to ${archive ? 'move it back' : 'archive'} or delete it.</p>`}
+    <ul class="badges"></ul>` : `<p>${archive ? 'Nothing here yet. On the Badges page, touch and hold a badge to archive it.' : 'Finish a book, a section or the whole Bible to earn a badge.'}</p>`}`;
   if (!mine().length) return;
   let newest = true;
   const show = () => { const l = mine(); $('.badges').innerHTML = (newest ? l.reverse() : l).map(badge).join(''); view.querySelectorAll('.ribbon.gold').forEach(shimmer); };
@@ -689,13 +688,21 @@ function badgesScreen(which) {
   $('.badges').onclick = e => { if (e.target.closest('.gold')) askToTilt(); };
   if (!sample) onHold($('.badges'), 'li', li => {
     const b = state.badges.find(x => x.id === li.dataset.id && x.t === +li.dataset.t); if (!b) return;
-    ask('Delete this badge?', `${called(b)}, ${monthYear(b.t)}`, art(b), [['Delete badge', () => {
+    const popUp = (title, choices) => {
+      ask(title, title === called(b) ? monthYear(b.t) : `${called(b)}, ${monthYear(b.t)}`, art(b), choices);
+      const g = popup.querySelector('.gold'); if (g) shimmer(g);
+    };
+    const change = (done, fn) => () => {
       const kept = keepBadges(), here = location.hash;
-      state.badges = state.badges.filter(x => x !== b); award(); save();
+      fn(); award(); save();
       if (mine().length) show(); else route();
-      toast('Badge deleted', 'Undo', () => { putBack(kept); save(); if (location.hash === here) route(); });
-    }], ['Keep it']]);
-    const g = popup.querySelector('.gold'); if (g) shimmer(g);
+      toast(done, 'Undo', () => { putBack(kept); save(); if (location.hash === here) route(); });
+    };
+    const sure = () => popUp('Delete this badge?', [['Delete badge', change('Badge deleted', () => { state.badges = state.badges.filter(x => x !== b); })], ['Keep it']]);
+    // Gold ones always stay on the Badges page, and only one of any other badge is out at a time.
+    const move = archive ? !badgesFor(b.id).length && ['Move back to Badges', change('Moved back to Badges', () => { delete b.old; })]
+      : b.id !== 'bible' && ['Archive badge', change('Badge archived', () => { b.old = true; })];
+    if (move) popUp(called(b), [move, ['Delete badge', sure], ['Cancel']]); else sure();
   });
   show();
 }

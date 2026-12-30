@@ -80,7 +80,6 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 .sort button:focus-visible{outline-offset:-5px;outline-color:currentColor}
 .sort+.hint{margin:-8px 0 18px}
 .badges{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 8px;max-width:520px}
-.badges+.quietlink{margin-top:30px}
 .badges a,.badges div{-webkit-touch-callout:none;display:flex;flex-direction:column;align-items:center;color:inherit;text-decoration:none;text-align:center;border-radius:6px}
 .badges b{margin-top:6px;font-size:clamp(11.5px,3.75vw,15px);line-height:1.1}
 .badges time{margin-top:2px;font-size:14px;line-height:1.2;color:var(--quiet)}
@@ -116,6 +115,7 @@ select{font-size:17px;border:2px solid var(--ink);background:var(--bg);padding:8
 .bar .back{margin-left:-10px}
 .bar .share{margin:0 -10px 0 auto}
 .bar .head{min-width:0}
+.barlink{margin-left:auto;padding:11px 0;color:inherit;font-weight:800;font-size:17px;text-decoration:underline;text-underline-offset:4px}
 .bar .head p{margin-top:2px;line-height:1.2}
 .sub main,.inbook main{padding-top:0}
 .lipshare{position:relative;color:inherit;margin-left:8px}
