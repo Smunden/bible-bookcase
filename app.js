@@ -874,12 +874,14 @@ function route() {
 addEventListener('hashchange', e => { fromBadges = /#\/share\//.test(e.newURL) && (/#\/badges(\/archive)?$/.exec(e.oldURL) || [''])[0]; route(); view.focus({ preventScroll: true }); });
 addEventListener('storage', e => { if (e.key === KEY) { load(); paint(); route(); } });
 load(); paint(); route();
-// The loading screen lifts once the lettering is ready, or after three seconds on a bad connection.
+// The loading screen lifts once its animation has played and the lettering is ready, or after four seconds on a bad connection.
 const splash = $('#splash');
 if (splash) {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const lettering = document.fonts ? Promise.all(['800 40px "Alegreya"', '800 40px "Alegreya Sans"', '500 40px "Alegreya Sans"'].map(f => document.fonts.load(f))).catch(() => {}) : wait(0);
-  Promise.all([Promise.race([lettering, wait(3000)]), wait(Math.max(0, 500 - performance.now()))]).then(() => {
+  const moving = splash.getAnimations ? splash.getAnimations({ subtree: true }) : [];
+  const played = moving.length ? Promise.all(moving.map(a => a.finished)).catch(() => {}).then(() => wait(300)) : wait(600);
+  Promise.race([Promise.all([lettering, played]), wait(4000)]).then(() => {
     if (last === 'shelf') fitNames();
     splash.classList.add('away'); setTimeout(() => splash.remove(), 300);
   });
