@@ -632,8 +632,12 @@ function settingsScreen() {
         const here = noteOn(id, c), saved = notes[id][c]; if (here.includes(saved)) continue;
         (state.notes[id] = state.notes[id] || {})[c] = !here || saved.includes(here) ? saved : here + '\n\n' + saved; newNotes++;
       }
-      save(); const more = chaptersRead() - old;
-      toast(more || newNotes ? `Backup restored, ${tally(more, newNotes)} added` : 'Everything in that backup is already here');
+      const looks = state.palette + state.version;
+      if (PALETTES[d.palette]) state.palette = d.palette;
+      if (VERSIONS.some(v => v[0] === d.version)) state.version = d.version;
+      const restyled = looks !== state.palette + state.version;
+      save(); paint(); settingsScreen(); const more = chaptersRead() - old;
+      toast(more || newNotes ? `Backup restored, ${tally(more, newNotes)} added` : restyled ? 'Theme color and translation restored' : 'Everything in that backup is already here');
     } catch (err) { toast('That file isn’t a Bible Bookcase backup. Choose the file named bible-bookcase-backup.'); }
   };
   $('#tell').onclick = () => {
