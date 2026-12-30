@@ -173,7 +173,7 @@ function logo() {
 // ---------- saved progress ----------
 // Keeps the app’s first name on purpose: changing this would lose everyone’s saved reading.
 const KEY = 'bible-track:v1';
-const state = { read: {}, notes: {}, palette: 'glass', version: '111', queue: [] };
+const state = { read: {}, notes: {}, earned: {}, palette: 'glass', version: '111', queue: [] };
 function clean(raw) {
   const out = {};
   for (const id of ALL) {
@@ -193,14 +193,29 @@ function cleanNotes(raw) {
   }
   return out;
 }
+// When each badge was earned. An unfinished book hides its badge but keeps the date, in case a
+// chapter was only unmarked by accident; clearing the book entirely lets the date go.
+const BADGES = [...ALL, ...GROUPS.map(g => g.id).filter(id => id !== 'prophets')];
+function cleanEarned(raw) {
+  const out = {};
+  for (const id of BADGES) if (raw && Number.isFinite(raw[id]) && raw[id] > 0) out[id] = raw[id];
+  return out;
+}
+function stamp() {
+  let now = Date.now(), any = false; // a step apart, so a section always comes after the book that finished it
+  for (const id of BADGES) if (isDone(id) && !state.earned[id]) { state.earned[id] = now++; any = true; }
+  return any;
+}
+function unstamp(id) { delete state.earned[id]; GROUPS.forEach(g => { if (g.ids.includes(id)) delete state.earned[g.id]; }); }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY)) || {};
-    state.read = clean(s.read); state.notes = cleanNotes(s.notes);
+    state.read = clean(s.read); state.notes = cleanNotes(s.notes); state.earned = cleanEarned(s.earned);
     if (Array.isArray(s.queue)) state.queue = s.queue.filter(i => VERSES[i]);
     if (PALETTES[s.palette]) state.palette = s.palette;
     if (VERSIONS.some(v => v[0] === s.version)) state.version = s.version;
   } catch (e) { /* first visit, or storage is off */ }
+  if (stamp()) save();
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
@@ -250,7 +265,7 @@ const grow = id => 1 + Math.min(BOOKS[id].n, 80) / 45;
 
 function shelfScreen() {
   const n = chaptersRead();
-  view.innerHTML = `<div class="top"><h1 class="logo">${logo()}</h1><div class="icons">${settingsButton}</div></div>
+  view.innerHTML = `<div class="top"><h1 class="logo">${logo()}</h1><div class="icons">${badgesButton}${settingsButton}</div></div>
     <div class="progress"><p>${n ? `<b>${booksRead()} of 66 books</b>, ${n.toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters read` : 'Read every word, in any order, at any pace. Tap a book, then tap each chapter you’ve read.'}</p>${n ? shareButton('Share my progress') : ''}</div>
     <div class="shelves">${SHELVES.map((s, i) => `<section style="${vars(i)}" aria-label="${s.name}">
       <div class="books">${s.ids.map(id => {
@@ -329,9 +344,9 @@ function bookScreen(id) {
   };
   const change = (list, undoable) => {
     clearTimeout(celebrateTimer);
-    const before = state.read[id] || [], was = [id, ...GROUPS.map(g => g.id)].filter(isDone);
-    if (list.length) state.read[id] = list; else delete state.read[id];
-    save(); refresh();
+    const before = state.read[id] || [], dates = { ...state.earned }, was = [id, ...GROUPS.map(g => g.id)].filter(isDone);
+    if (list.length) state.read[id] = list; else { delete state.read[id]; unstamp(id); }
+    stamp(); save(); refresh();
     const fresh = [id, ...GROUPS.map(g => g.id)].filter(x => isDone(x) && !was.includes(x));
     if (fresh.length) {
       hidePraise();
@@ -339,7 +354,7 @@ function bookScreen(id) {
       celebrateTimer = setTimeout(() => { location.hash = '#/share/' + id; }, 550);
     } else if (list.length > before.length) praise(b.shelf);
     else hidePraise();
-    if (undoable) toast(`${b.name} cleared`, 'Undo', () => { state.read[id] = before; save(); if (location.hash === '#/book/' + id) refresh(); else route(); });
+    if (undoable) toast(`${b.name} cleared`, 'Undo', () => { state.read[id] = before; state.earned = dates; save(); if (location.hash === '#/book/' + id) refresh(); else route(); });
   };
   const grid = view.querySelector('.grid');
   holdForNote(grid, id);
@@ -432,7 +447,7 @@ const lead = id => BOOKS[id] ? 'I finished the book of' : 'I finished';
 // Shown when a book or group is finished, and from a finished shelf.
 async function finishScreen(id) {
   const party = celebrate, also = party ? alsoFinished : ''; celebrate = false;
-  view.innerHTML = `<div class="top bar">${backArrow}<h1>You finished ${label(id)}</h1>${shareButton('Share this picture')}</div>
+  view.innerHTML = `<div class="top bar">${fromBadges ? backArrow.replace('#/', '#/badges').replaceAll('Back to bookcase', 'Back to badges') : backArrow}<h1>You finished ${label(id)}</h1>${shareButton('Share this picture')}</div>
     <img alt="" id="pic"${party ? ' class="new"' : ''}>${also ? `<div class="row"><a class="btn main" href="#/share/${also}">You also finished ${label(also)}</a></div>` : ''}${BOOKS[id] ? arrows(id) : ''}`;
   readyShare(id);
   const file = await picture; if (!$('#pic') || current !== id) return;
@@ -445,6 +460,7 @@ async function finishScreen(id) {
 const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M7 11H5v10h14V11h-2"/></svg>';
 const COG = '<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M10.2 4.8L10.4 1.7L13.6 1.7L13.8 4.8L15.8 5.7L18.1 3.6L20.4 5.9L18.3 8.2L19.2 10.2L22.3 10.4L22.3 13.6L19.2 13.8L18.3 15.8L20.4 18.1L18.1 20.4L15.8 18.3L13.8 19.2L13.6 22.3L10.4 22.3L10.2 19.2L8.2 18.3L5.9 20.4L3.6 18.1L5.7 15.8L4.8 13.8L1.7 13.6L1.7 10.4L4.8 10.2L5.7 8.2L3.6 5.9L5.9 3.6L8.2 5.7Z"/><circle cx="12" cy="12" r="3.2"/></svg>';
 const settingsButton = `<a class="icon" href="#/settings" aria-label="Settings" title="Settings">${COG}</a>`;
+const badgesButton = '<a class="icon" id="tobadges" href="#/badges" aria-label="Badges" title="Badges"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9.59 2.78A2.75 2.75 0 0 1 14.41 2.78A2.75 2.75 0 0 1 17.82 6.19A2.75 2.75 0 0 1 17.82 11.01A2.75 2.75 0 0 1 14.41 14.42A2.75 2.75 0 0 1 9.59 14.42A2.75 2.75 0 0 1 6.18 11.01A2.75 2.75 0 0 1 6.18 6.19A2.75 2.75 0 0 1 9.59 2.78ZM7.400 15.8L5.200 21.8L9 20.8L11 23L12 18.5L13 23L15 20.8L18.800 21.8L16.600 15.8"/></svg></a>';
 // Every page except the bookcase starts with this. A phone's Home Screen app has no Back button of its own.
 const backArrow = '<a class="icon back" href="#/" aria-label="Back to bookcase" title="Back to bookcase"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4.5M11 5l-7 7 7 7"/></svg></a>';
 const shareButton = name => `<button class="icon share" aria-label="${name}" title="${name}">${ICON}</button>`;
@@ -586,6 +602,67 @@ function drawProgress(id) {
   return c;
 }
 
+// ---------- badges ----------
+// The ribbon is a tidied-up version of a hand drawing.
+const ROSETTE = 'M40.8 10.7A9.4 9.4 0 0 1 59.2 10.7A9.4 9.4 0 0 1 75.1 19.9A9.4 9.4 0 0 1 84.3 35.8A9.4 9.4 0 0 1 84.3 54.2A9.4 9.4 0 0 1 75.1 70.1A9.4 9.4 0 0 1 59.2 79.3A9.4 9.4 0 0 1 40.8 79.3A9.4 9.4 0 0 1 24.9 70.1A9.4 9.4 0 0 1 15.7 54.2A9.4 9.4 0 0 1 15.7 35.8A9.4 9.4 0 0 1 24.9 19.9A9.4 9.4 0 0 1 40.8 10.7Z', TAILS = 'M25 66C24 82 18 96 10 109.5Q9 113 13 113.5L30 108.5L37.5 124.5Q39.5 126.5 41.5 124L50 102L58.5 131Q60.5 134 62.5 131L72 114.5L89 117.5Q92 117 90.5 113C82 98 77 84 75 66Z';
+const METALS = { bronze: ['#F0B485', '#BE7440', '#8A4B22', '#6E3A18'], silver: ['#FAFBFD', '#BCC4CE', '#8792A0', '#66717E'], gold: ['#FFF0AE', '#F4BF35', '#C98A12', '#95600A'] };
+const ribbon = m => `<svg viewBox="0 0 100 138" aria-hidden="true"><g stroke="${METALS[m][3]}" stroke-width="2.5" stroke-linejoin="round"><path d="${TAILS}" fill="url(#${m}-tail)"/><path d="${ROSETTE}" fill="url(#${m})"/></g></svg>`;
+const metalPaint = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + Object.entries(METALS).map(([m, [hi, mid, low]]) => `<linearGradient id="${m}" x1=".15" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="${mid}"/><stop offset=".32" stop-color="${hi}"/><stop offset=".6" stop-color="${mid}"/><stop offset="1" stop-color="${low}"/></linearGradient><linearGradient id="${m}-tail" x1="0" y1="0" x2="0" y2="1"><stop offset=".15" stop-color="${low}"/><stop offset="1" stop-color="${mid}"/></linearGradient>`).join('') + '</defs></svg>';
+const BADGE_NAMES = { law: 'Law', history: 'History', poetry: 'Poetry and wisdom', major: 'Major prophets', minor: 'Minor prophets', gospels: 'Gospels', paul: 'Paul’s letters', general: 'General letters', ot: 'Old Testament', nt: 'New Testament', bible: 'The whole Bible' };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthYear = t => { const d = new Date(t); return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
+let fromBadges = false;
+
+function badgesScreen(sample) {
+  // #/badges/sample shows every badge with made-up dates. It reads and saves nothing.
+  const dates = sample ? Object.fromEntries(BADGES.map((id, i) => [id, new Date(2026, 11 + (id === 'bible' ? 24 : i % 24), 1).getTime() + i])) : state.earned;
+  const mine = BADGES.filter(id => sample || isDone(id)).sort((a, b) => dates[a] - dates[b]); // first to last
+  const badge = id => {
+    const metal = id === 'bible' ? 'gold' : BOOKS[id] ? 'bronze' : 'silver', name = BOOKS[id] ? BOOKS[id].name : BADGE_NAMES[id];
+    const inside = `<span class="ribbon ${metal}">${ribbon(metal)}${metal === 'gold' ? '<i class="foil"></i><i class="glint"></i>' : ''}</span><b>${name}</b><time>${monthYear(dates[id])}</time>`;
+    return `<li>${sample ? `<div>${inside}</div>` : `<a href="#/share/${id}">${inside}</a>`}</li>`;
+  };
+  view.innerHTML = `<div class="top bar">${backArrow}<h1>Badges</h1></div>${mine.length ? `${metalPaint}
+    <div class="sort" role="group" aria-label="Sort badges"><button data-s="new" aria-pressed="true">Last to first</button><button data-s="old" aria-pressed="false">First to last</button></div>
+    <ul class="badges"></ul>` : '<p>Finish a book, a section or the whole Bible to earn a badge.</p>'}`;
+  if (!mine.length) return;
+  const show = newest => { $('.badges').innerHTML = (newest ? [...mine].reverse() : mine).map(badge).join(''); const g = $('.ribbon.gold'); if (g) shimmer(g); };
+  $('.sort').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $('.sort').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); show(b.dataset.s === 'new');
+  };
+  $('.badges').onclick = e => { if (e.target.closest('.gold')) askToTilt(); };
+  show(true);
+}
+
+// The gold badge catches the light as the phone tips. Without a tilt sensor it drifts gently by itself.
+let tilt = null, tiltAt = 0, asked = false, level = null;
+addEventListener('deviceorientation', e => {
+  if (e.gamma === null || e.beta === null) return;
+  // Measured from however the phone is being held, which slowly becomes the new "level".
+  if (!level) level = [e.gamma, e.beta];
+  level = [level[0] + (e.gamma - level[0]) * .01, level[1] + (e.beta - level[1]) * .01];
+  const near = v => Math.max(-1, Math.min(1, v / 22));
+  tilt = [near(e.gamma - level[0]), near(e.beta - level[1])]; tiltAt = Date.now();
+});
+// iPhones ask permission first, and only right after a tap.
+function askToTilt() {
+  const D = window.DeviceOrientationEvent; if (asked || !D || !D.requestPermission) return;
+  asked = true; D.requestPermission().catch(() => {});
+}
+view.addEventListener('click', e => { if (e.target.closest('#tobadges') && isDone('bible')) askToTilt(); });
+function shimmer(el) {
+  let x = 0, y = 0; const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const step = t => {
+    if (!el.isConnected) return;
+    const live = tilt && Date.now() - tiltAt < 1500, [tx, ty] = live ? tilt : [Math.sin(t / 1400) * .75, Math.cos(t / 1900) * .5];
+    x += (tx - x) * .14; y += (ty - y) * .14;
+    el.style.setProperty('--x', x.toFixed(3)); el.style.setProperty('--y', y.toFixed(3));
+    requestAnimationFrame(step);
+  };
+  if (still) return; requestAnimationFrame(step);
+}
+
 // ---------- settings ----------
 const tally = (chapters, notes) => [(chapters || !notes) && plural(chapters, 'chapter'), notes && plural(notes, 'note')].filter(Boolean).join(' and ');
 function settingsScreen() {
@@ -614,7 +691,7 @@ function settingsScreen() {
     const n = chaptersRead(), notes = noteCount();
     if (!n && !notes) return toast('There’s nothing to back up yet. No chapters are marked here.');
     const day = new Date(), stamp = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(v => String(v).padStart(2, '0')).join('-');
-    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, notes: state.notes, palette: state.palette, version: state.version })], `bible-bookcase-backup-${stamp}.json`, { type: 'application/json' });
+    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, notes: state.notes, earned: state.earned, palette: state.palette, version: state.version })], `bible-bookcase-backup-${stamp}.json`, { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
     toast(`Backup made with ${tally(n, notes)}`);
   };
@@ -632,6 +709,9 @@ function settingsScreen() {
         const here = noteOn(id, c), saved = notes[id][c]; if (here.includes(saved)) continue;
         (state.notes[id] = state.notes[id] || {})[c] = !here || saved.includes(here) ? saved : here + '\n\n' + saved; newNotes++;
       }
+      const dates = cleanEarned(d.earned);
+      for (const id in dates) if (isDone(id)) state.earned[id] = Math.min(dates[id], state.earned[id] || Infinity);
+      stamp();
       const looks = state.palette + state.version;
       if (PALETTES[d.palette]) state.palette = d.palette;
       if (VERSIONS.some(v => v[0] === d.version)) state.version = d.version;
@@ -648,8 +728,8 @@ function settingsScreen() {
   };
   $('#wipe').onclick = () => {
     if (!chaptersRead()) return toast('There’s nothing marked yet');
-    const old = state.read; state.read = {}; save();
-    toast(noteCount() ? 'All reading cleared. Your notes are still here.' : 'All reading cleared', 'Undo', () => { state.read = old; save(); route(); });
+    const old = state.read, dates = state.earned; state.read = {}; state.earned = {}; save();
+    toast(noteCount() ? 'All reading cleared. Your notes are still here.' : 'All reading cleared', 'Undo', () => { state.read = old; state.earned = dates; save(); route(); });
   };
 }
 
@@ -695,12 +775,13 @@ function route() {
   if (page === 'book' && BOOKS[id]) bookScreen(id);
   else if (page === 'share' && isDone(id)) finishScreen(id);
   else if (page === 'settings') settingsScreen();
+  else if (page === 'badges') badgesScreen(id === 'sample');
   else { shelfScreen(); last = 'shelf'; }
   document.body.className = last ? 'home' : BOOKS[id] ? 'inbook' : 'sub';
   if (last) fitNames();
   scrollTo(0, last ? shelfScroll : 0);
 }
-addEventListener('hashchange', () => { route(); view.focus({ preventScroll: true }); });
+addEventListener('hashchange', e => { fromBadges = /#\/badges$/.test(e.oldURL) && /#\/share\//.test(e.newURL); route(); view.focus({ preventScroll: true }); });
 addEventListener('storage', e => { if (e.key === KEY) { load(); paint(); route(); } });
 load(); paint(); route();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
