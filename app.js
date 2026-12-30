@@ -38,14 +38,15 @@ const TOTAL = ALL.reduce((s, b) => s + BOOKS[b].n, 0);
 
 // ---------- colors: one per shelf ----------
 const PALETTES = {
-  // Shown two across in Settings: light palettes on the left, dark ones on the right.
+  // Shown three across in Settings: light themes first, then dark.
   glass:   ['Esther', '#EEF1F7', '#1B2340', '#2447B5 #B3203F #E9A21B #0E7C5A #6B3FA0 #1590A6 #D9527E #DB6524'],
-  night:   ['Magdalene', '#141B34', '#E9ECFA', '#F3C969 #7EA8F0 #B79CEB #6FD0C5 #F090A8 #F5A66B #9AD48A #D4D9F2'],
   galilee: ['Junia', '#E6F1F3', '#0F3440', '#0B5C7A #2E7D78 #D9B65C #3C6FA8 #58B0BF #16425B #7FC2B0 #1A7894'],
-  zacchaeus: ['Zacchaeus', '#1D2227', '#EAEFF3', '#8DB3DA #C3CBD3 #6D9AC6 #A3B4C4 #7EADC0 #DAE2E9 #95A3CB #9BA6B0'],
   sunrise: ['Moses', '#FDEBE8', '#4A1F2E', '#8E3B6F #E4572E #F5BE41 #C73E5C #F29335 #5D3A74 #EE7A7A #B5483A'],
-  nicodemus: ['Nicodemus', '#261A2C', '#F3EAF0', '#F2B25C #C7CBE0 #E0809A #B59BE0 #E9D9A8 #8FB3D9 #D99A7A #93C9B8'],
   pastel:  ['Thomas', '#FFFBEF', '#4B3820', '#F8D568 #F9B384 #FBE59A #F5A05F #F3C246 #FFCDA0 #D9DF9C #F6AC94'],
+  lydia:   ['Lydia', '#F5F0FB', '#33204A', '#5B2A86 #B565C4 #D9A441 #7E57C2 #9C2F74 #4A4FA0 #C98BD0 #7A3E9D'],
+  night:   ['Magdalene', '#141B34', '#E9ECFA', '#F3C969 #7EA8F0 #B79CEB #6FD0C5 #F090A8 #F5A66B #9AD48A #D4D9F2'],
+  zacchaeus: ['Zacchaeus', '#1D2227', '#EAEFF3', '#8DB3DA #C3CBD3 #6D9AC6 #A3B4C4 #7EADC0 #DAE2E9 #95A3CB #9BA6B0'],
+  nicodemus: ['Nicodemus', '#261A2C', '#F3EAF0', '#F2B25C #C7CBE0 #E0809A #B59BE0 #E9D9A8 #8FB3D9 #D99A7A #93C9B8'],
   naomi:   ['Naomi', '#2B1B14', '#F8EFE6', '#E2505A #AEB03C #C9713B #3DB37C #2FBFD0 #D752A3 #D6E34F #9C5FE8'],
 };
 const VERSIONS = [['111', 'NIV'], ['59', 'ESV'], ['1', 'KJV'], ['114', 'NKJV'], ['116', 'NLT'], ['1713', 'CSB']];
