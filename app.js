@@ -410,7 +410,13 @@ function spineRow(x, ids, left, base, width, height, look, maxW, center) {
 const colored = id => { const s = shades(BOOKS[id].shelf), d = done(id); return { bg: d ? s.full : s.tint, fg: d ? s.on : pal().ink, part: d ? '' : s.part, frac: got(id) / BOOKS[id].n, done: d }; };
 const address = () => /^https?:$/.test(location.protocol) ? (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '') : 'smunden.github.io/bible-bookcase';
 // The last line of every shared picture.
-const invite = () => `Get your bookcase at ${address()}`;
+function drawInvite(x, y) {
+  const parts = [['Get your bookcase at ', 500], [address(), 800]], font = w => { x.font = `${w} 32px ${SANS}`; };
+  const widths = parts.map(([t, w]) => { font(w); return x.measureText(t).width; });
+  let left = 540 - (widths[0] + widths[1]) / 2;
+  x.textAlign = 'left';
+  parts.forEach(([t, w], i) => { font(w); x.fillText(t, left, y); left += widths[i]; });
+}
 
 function drawShelves() {
   const p = pal(), [c, x] = sheet(1080, 1920, p.bg), n = booksRead();
@@ -423,7 +429,7 @@ function drawShelves() {
     spineRow(x, s.ids, 64, base, 952, 160, colored, 270);
     x.fillStyle = p.ink; x.fillRect(60, base, 960, 9);
   });
-  x.textAlign = 'center'; x.font = `500 32px ${SANS}`; x.fillText(invite(), 540, 1862);
+  drawInvite(x, 1862);
   return c;
 }
 function wrap(x, text, width) {
@@ -457,7 +463,7 @@ function drawFinished(id) {
     spineRow(x, ids, 90, floor, 900, Math.min(floor - top, ids.length > 1 ? 560 : 620), () => ({ bg: fg, fg: contrast(fg, color) >= 4.5 ? color : on(fg), done: true }), 190, true);
     x.fillStyle = fg; x.fillRect(80, floor, 920, 12);
   }
-  x.fillStyle = fg; x.textAlign = 'center'; x.font = `500 32px ${SANS}`; x.fillText(invite(), 540, 1300);
+  x.fillStyle = fg; drawInvite(x, 1300);
   return c;
 }
 
@@ -478,7 +484,7 @@ function drawProgress(id) {
     x.fillStyle = d ? k.full : k.tint; x.beginPath(); x.roundRect ? x.roundRect(l, t, w, w, w * .1) : x.rect(l, t, w, w); x.fill();
     x.fillStyle = d ? k.on : p.ink; x.font = `${d ? 800 : 500} ${w * .42}px ${SANS}`; x.fillText(i + 1, l + w / 2, t + w * .53);
   }
-  x.textBaseline = 'alphabetic'; x.fillStyle = p.ink; x.font = `500 32px ${SANS}`; x.fillText(invite(), 540, 1300);
+  x.textBaseline = 'alphabetic'; x.fillStyle = p.ink; drawInvite(x, 1300);
   return c;
 }
 
