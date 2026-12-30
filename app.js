@@ -173,7 +173,7 @@ function logo() {
 // ---------- saved progress ----------
 // Keeps the app’s first name on purpose: changing this would lose everyone’s saved reading.
 const KEY = 'bible-track:v1';
-const state = { read: {}, notes: {}, earned: {}, palette: 'glass', version: '111', queue: [] };
+const state = { read: {}, notes: {}, badges: [], finished: {}, last: {}, palette: 'glass', version: '111', queue: [] };
 function clean(raw) {
   const out = {};
   for (const id of ALL) {
@@ -193,29 +193,53 @@ function cleanNotes(raw) {
   }
   return out;
 }
-// When each badge was earned. An unfinished book hides its badge but keeps the date, in case a
-// chapter was only unmarked by accident; clearing the book entirely lets the date go.
+// Badges are kept until someone deletes or archives them, whatever happens to the chapters.
+//   badges:   [{ id, t, old }], where t is when it was earned and old means archived
+//   finished: when each book was finished this time through; forgotten when the book is cleared
+//   last:     when each badge was last given out, so one that was deleted doesn't come straight back
 const BADGES = [...ALL, ...GROUPS.map(g => g.id).filter(id => id !== 'prophets')];
-function cleanEarned(raw) {
+const DAY = 864e5;
+const badgesFor = id => state.badges.filter(b => b.id === id && !b.old);
+function cleanTimes(raw) {
   const out = {};
   for (const id of BADGES) if (raw && Number.isFinite(raw[id]) && raw[id] > 0) out[id] = raw[id];
   return out;
 }
-function stamp() {
+function cleanBadges(raw) {
+  const seen = new Set();
+  return (Array.isArray(raw) ? raw : []).filter(b => b && BADGES.includes(b.id) && Number.isFinite(b.t) && b.t > 0 && !seen.has(b.id + b.t) && seen.add(b.id + b.t))
+    .map(b => ({ id: b.id, t: b.t, ...(b.old ? { old: true } : {}) }));
+}
+// The first version of badges only kept one date for each.
+const badgeData = s => s.badges || !s.earned ? { badges: cleanBadges(s.badges), finished: cleanTimes(s.finished), last: cleanTimes(s.last) }
+  : { badges: cleanBadges(Object.entries(cleanTimes(s.earned)).map(([id, t]) => ({ id, t }))), finished: cleanTimes(s.earned), last: cleanTimes(s.earned) };
+function award() {
   let now = Date.now(), any = false; // a step apart, so a section always comes after the book that finished it
-  for (const id of BADGES) if (isDone(id) && !state.earned[id]) { state.earned[id] = now++; any = true; }
+  for (const id of BADGES) {
+    const have = badgesFor(id);
+    if (!isDone(id)) { if (!have.length) { delete state.last[id]; delete state.finished[id]; } continue; }
+    if (BOOKS[id] && !state.finished[id]) { state.finished[id] = now++; any = true; }
+    // A section, or the whole Bible, is earned again only once every book in it has been read again.
+    const since = BOOKS[id] ? state.finished[id] : Math.min(...group(id).ids.map(b => state.finished[b]));
+    if (since <= (state.last[id] || 0)) continue;
+    any = true;
+    if (have.some(b => now - b.t < DAY)) { state.last[id] = now++; continue; } // cleared by mistake and marked again
+    if (id !== 'bible') have.forEach(b => { b.old = true; }); // the newest shows; the earlier one goes to the archive
+    state.badges.push({ id, t: now }); state.last[id] = now++;
+  }
   return any;
 }
-function unstamp(id) { delete state.earned[id]; GROUPS.forEach(g => { if (g.ids.includes(id)) delete state.earned[g.id]; }); }
+const keepBadges = () => JSON.stringify([state.badges, state.finished, state.last]);
+const putBack = kept => { [state.badges, state.finished, state.last] = JSON.parse(kept); };
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY)) || {};
-    state.read = clean(s.read); state.notes = cleanNotes(s.notes); state.earned = cleanEarned(s.earned);
+    state.read = clean(s.read); state.notes = cleanNotes(s.notes); Object.assign(state, badgeData(s));
     if (Array.isArray(s.queue)) state.queue = s.queue.filter(i => VERSES[i]);
     if (PALETTES[s.palette]) state.palette = s.palette;
     if (VERSIONS.some(v => v[0] === s.version)) state.version = s.version;
   } catch (e) { /* first visit, or storage is off */ }
-  if (stamp()) save();
+  if (award()) save();
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
@@ -344,9 +368,9 @@ function bookScreen(id) {
   };
   const change = (list, undoable) => {
     clearTimeout(celebrateTimer);
-    const before = state.read[id] || [], dates = { ...state.earned }, was = [id, ...GROUPS.map(g => g.id)].filter(isDone);
-    if (list.length) state.read[id] = list; else { delete state.read[id]; unstamp(id); }
-    stamp(); save(); refresh();
+    const before = state.read[id] || [], kept = keepBadges(), was = [id, ...GROUPS.map(g => g.id)].filter(isDone);
+    if (list.length) state.read[id] = list; else { delete state.read[id]; delete state.finished[id]; }
+    award(); save(); refresh();
     const fresh = [id, ...GROUPS.map(g => g.id)].filter(x => isDone(x) && !was.includes(x));
     if (fresh.length) {
       hidePraise();
@@ -354,12 +378,11 @@ function bookScreen(id) {
       celebrateTimer = setTimeout(() => { location.hash = '#/share/' + id; }, 550);
     } else if (list.length > before.length) praise(b.shelf);
     else hidePraise();
-    if (undoable) toast(`${b.name} cleared`, 'Undo', () => { state.read[id] = before; state.earned = dates; save(); if (location.hash === '#/book/' + id) refresh(); else route(); });
+    if (undoable) toast(badgesFor(id).length ? `${b.name} cleared. Its badge stays.` : `${b.name} cleared`, 'Undo', () => { state.read[id] = before; putBack(kept); save(); if (location.hash === '#/book/' + id) refresh(); else route(); });
   };
   const grid = view.querySelector('.grid');
-  holdForNote(grid, id);
+  onHold(grid, '.ch', ch => openNote(id, +ch.dataset.c));
   grid.onclick = e => {
-    if (held) { held = false; return; } // the finger lifting after a long touch isn't a tap
     const c = +(e.target.closest('.ch') || { dataset: {} }).dataset.c; if (!c) return;
     const s = new Set(state.read[id] || []); s.has(c) ? s.delete(c) : s.add(c);
     change([...s].sort((x, y) => x - y));
@@ -377,21 +400,24 @@ function markNotes(id) {
   });
 }
 let held = false;
-function holdForNote(grid, id) {
+// Calls open() when something matching the selector is touched and held.
+function onHold(box, selector, action) {
   let timer, from = null;
   const stop = () => { clearTimeout(timer); from = null; };
-  const open = ch => { stop(); held = true; touch = null; openNote(id, +ch.dataset.c); };
-  grid.addEventListener('pointerdown', e => {
+  const open = el => { stop(); held = true; touch = null; action(el); };
+  box.addEventListener('pointerdown', e => {
     stop(); held = false;
-    const ch = e.target.closest('.ch'); if (!ch || !e.isPrimary || e.button) return;
-    from = { x: e.clientX, y: e.clientY }; timer = setTimeout(() => open(ch), 480);
+    const el = e.target.closest(selector); if (!el || !e.isPrimary || e.button) return;
+    from = { x: e.clientX, y: e.clientY }; timer = setTimeout(() => open(el), 480);
   });
-  grid.addEventListener('pointermove', e => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10) stop(); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => grid.addEventListener(n, stop));
-  // Lifting the finger mustn't also tap whatever part of the note is now underneath it.
-  grid.addEventListener('touchend', e => { if (held && e.cancelable) e.preventDefault(); }, { passive: false });
-  // Right-click and the keyboard's menu key open the note too. On phones this keeps the system menu away.
-  grid.addEventListener('contextmenu', e => { const ch = e.target.closest('.ch'); if (!ch) return; e.preventDefault(); if (!note.open) open(ch); });
+  box.addEventListener('pointermove', e => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10) stop(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => box.addEventListener(n, stop));
+  box.addEventListener('dragstart', e => e.preventDefault());
+  // Lifting the finger mustn't also tap whatever has opened underneath it, or count as a tap here.
+  box.addEventListener('touchend', e => { if (held && e.cancelable) e.preventDefault(); }, { passive: false });
+  box.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  // Right-click and the keyboard's menu key work too. On phones this keeps the system menu away.
+  box.addEventListener('contextmenu', e => { const el = e.target.closest(selector); if (!el) return; e.preventDefault(); if (!note.open && !popup.open) open(el); });
 }
 const note = document.createElement('dialog');
 note.id = 'note'; note.setAttribute('aria-labelledby', 'notefor');
@@ -438,6 +464,25 @@ function fitNote() {
 }
 if (window.visualViewport) ['resize', 'scroll'].forEach(n => visualViewport.addEventListener(n, () => { if (note.open) fitNote(); }));
 
+// ---------- "are you sure?" ----------
+const popup = document.createElement('dialog');
+popup.id = 'popup'; popup.setAttribute('aria-labelledby', 'asking'); document.body.append(popup);
+let askedAt = 0;
+function ask(title, text, art, choices) {
+  hidePraise(); $('#toast').classList.remove('on');
+  popup.innerHTML = `<div class="card">${art}<h2 id="asking" tabindex="-1"></h2><p></p><div class="choices">${choices.map((c, i) => `<button class="btn${i ? '' : ' main'}" data-i="${i}">${c[0]}</button>`).join('')}</div></div>`;
+  $('#asking').textContent = title; popup.querySelector('p').textContent = text; askedAt = Date.now();
+  popup.onclick = e => {
+    const b = e.target.closest('button');
+    if (b) { closePopup(); const act = choices[b.dataset.i][1]; if (act) act(); }
+    else if (e.target === popup && Date.now() - askedAt > 700) closePopup();
+  };
+  if (popup.showModal) popup.showModal(); else popup.setAttribute('open', '');
+  $('#asking').focus();
+}
+function closePopup() { held = false; if (popup.open) popup.close ? popup.close() : popup.removeAttribute('open'); }
+popup.addEventListener('close', () => { held = false; });
+
 const group = id => GROUPS.find(g => g.id === id);
 const isDone = id => BOOKS[id] ? done(id) : !!group(id) && allDone(group(id).ids);
 const label = id => BOOKS[id] ? BOOKS[id].name : group(id).name;
@@ -447,9 +492,9 @@ const lead = id => BOOKS[id] ? 'I finished the book of' : 'I finished';
 // Shown when a book or group is finished, and from a finished shelf.
 async function finishScreen(id) {
   const party = celebrate, also = party ? alsoFinished : ''; celebrate = false;
-  view.innerHTML = `<div class="top bar">${fromBadges ? backArrow.replace('#/', '#/badges').replaceAll('Back to bookcase', 'Back to badges') : backArrow}<h1>You finished ${label(id)}</h1>${shareButton('Share this picture')}</div>
+  view.innerHTML = `<div class="top bar">${fromBadges ? backArrow.replace('#/', fromBadges).replaceAll('Back to bookcase', 'Back to badges') : backArrow}<h1>You finished ${label(id)}</h1>${shareButton('Share this picture')}</div>
     <img alt="" id="pic"${party ? ' class="new"' : ''}>${also ? `<div class="row"><a class="btn main" href="#/share/${also}">You also finished ${label(also)}</a></div>` : ''}${BOOKS[id] ? arrows(id) : ''}`;
-  readyShare(id);
+  readyShare(id, true);
   const file = await picture; if (!$('#pic') || current !== id) return;
   const img = $('#pic'), url = URL.createObjectURL(file);
   img.onload = () => URL.revokeObjectURL(url);
@@ -466,15 +511,15 @@ const backArrow = '<a class="icon back" href="#/" aria-label="Back to bookcase" 
 const shareButton = name => `<button class="icon share" aria-label="${name}" title="${name}">${ICON}</button>`;
 let picture = null, current = '', pictureTimer, startPicture = null;
 // The picture is made ahead of time, because phones only open the share menu right after a tap.
-function readyShare(id) {
+function readyShare(id, finished) {
   clearTimeout(pictureTimer); current = id;
   let begin; const wait = new Promise(r => { begin = r; });
-  picture = wait.then(() => makePicture(id)); picture.catch(() => {});
+  picture = wait.then(() => makePicture(id, finished)); picture.catch(() => {});
   startPicture = begin; pictureTimer = setTimeout(begin, BOOKS[id] ? 200 : 0);
 }
-async function makePicture(id) {
+async function makePicture(id, finished) {
   try { await Promise.all(['800 40px "Alegreya"', '800 40px "Alegreya Sans"', '500 40px "Alegreya Sans"'].map(f => document.fonts.load(f))); } catch (e) { /* falls back to system fonts */ }
-  const canvas = !id ? drawShelves() : isDone(id) ? drawFinished(id) : drawProgress(id);
+  const canvas = !id ? drawShelves() : finished || isDone(id) ? drawFinished(id) : drawProgress(id);
   const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
   return new File([blob], `bible-bookcase${id ? '-' + label(id).toLowerCase().replace(/[^a-z0-9]+/g, '-') : ''}.png`, { type: 'image/png' });
 }
@@ -549,6 +594,7 @@ function drawShelves() {
 function wrap(x, text, width) {
   const lines = ['']; for (const w of text.split(' ')) { const t = (lines.at(-1) + ' ' + w).trim(); if (lines.at(-1) && x.measureText(t).width > width) lines.push(w); else lines[lines.length - 1] = t; } return lines;
 }
+const inFull = id => { const s = shades(BOOKS[id].shelf); return { bg: s.full, fg: s.on, done: true }; };
 function drawFinished(id) {
   const p = pal(), ids = BOOKS[id] ? [id] : group(id).ids, big = ids.length > 13;
   const color = p.colors[BOOKS[ids[0]].shelf], bg = big ? p.bg : color, fg = big ? p.ink : on(color);
@@ -563,7 +609,7 @@ function drawFinished(id) {
   const top = y - size + 130, floor = 1112;
   if (big) {
     const shelves = SHELVES.filter(s => ids.includes(s.ids[0])), step = (floor - top) / shelves.length;
-    shelves.forEach((s, i) => { const b = top + step * (i + 1); spineRow(x, s.ids.filter(i => ids.includes(i)), 84, b, 912, step - 24, colored, 270); x.fillStyle = fg; x.fillRect(80, b, 920, 7); });
+    shelves.forEach((s, i) => { const b = top + step * (i + 1); spineRow(x, s.ids.filter(i => ids.includes(i)), 84, b, 912, step - 24, inFull, 270); x.fillStyle = fg; x.fillRect(80, b, 920, 7); });
   } else if (BOOKS[id]) {
     // One book on the shelf, with its verse beside it.
     const tall = Math.min(floor - top, 620), [ref, text] = BOOK_VERSES[id];
@@ -611,28 +657,44 @@ const metalPaint = '<svg width="0" height="0" style="position:absolute" aria-hid
 const BADGE_NAMES = { law: 'Law', history: 'History', poetry: 'Poetry and wisdom', major: 'Major prophets', minor: 'Minor prophets', gospels: 'Gospels', paul: 'Paul’s letters', general: 'General letters', ot: 'Old Testament', nt: 'New Testament', bible: 'The whole Bible' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthYear = t => { const d = new Date(t); return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
-let fromBadges = false;
+let fromBadges = '';
 
-function badgesScreen(sample) {
+function badgesScreen(which) {
   // #/badges/sample shows every badge with made-up dates. It reads and saves nothing.
-  const dates = sample ? Object.fromEntries(BADGES.map((id, i) => [id, new Date(2026, 11 + (id === 'bible' ? 24 : i % 24), 1).getTime() + i])) : state.earned;
-  const mine = BADGES.filter(id => sample || isDone(id)).sort((a, b) => dates[a] - dates[b]); // first to last
-  const badge = id => {
-    const metal = id === 'bible' ? 'gold' : BOOKS[id] ? 'bronze' : 'silver', name = BOOKS[id] ? BOOKS[id].name : BADGE_NAMES[id];
-    const inside = `<span class="ribbon ${metal}">${ribbon(metal)}${metal === 'gold' ? '<i class="foil"></i><i class="glint"></i>' : ''}</span><b>${name}</b><time>${monthYear(dates[id])}</time>`;
-    return `<li>${sample ? `<div>${inside}</div>` : `<a href="#/share/${id}">${inside}</a>`}</li>`;
+  const sample = which === 'sample', archive = which === 'archive';
+  const mine = () => (sample ? BADGES.map((id, i) => ({ id, t: new Date(2026, 11 + (id === 'bible' ? 24 : i % 24), 1).getTime() + i }))
+    : state.badges.filter(b => !!b.old === archive)).sort((a, b) => a.t - b.t); // first to last
+  const called = b => BOOKS[b.id] ? BOOKS[b.id].name : BADGE_NAMES[b.id];
+  const metal = b => b.id === 'bible' ? 'gold' : BOOKS[b.id] ? 'bronze' : 'silver';
+  const art = b => `<span class="ribbon ${metal(b)}">${ribbon(metal(b))}${metal(b) === 'gold' ? '<i class="foil"></i><i class="glint"></i>' : ''}</span>`;
+  const badge = b => {
+    const inside = `${art(b)}<b>${called(b)}</b><time>${monthYear(b.t)}</time>`;
+    return `<li data-id="${b.id}" data-t="${b.t}">${sample ? `<div>${inside}</div>` : `<a href="#/share/${b.id}" draggable="false">${inside}</a>`}</li>`;
   };
-  view.innerHTML = `<div class="top bar">${backArrow}<h1>Badges</h1></div>${mine.length ? `${metalPaint}
+  const stored = sample || archive ? 0 : state.badges.filter(b => b.old).length;
+  view.innerHTML = `<div class="top bar">${archive ? backArrow.replace('#/', '#/badges').replaceAll('Back to bookcase', 'Back to badges') : backArrow}<h1>${archive ? 'Archived badges' : 'Badges'}</h1></div>${mine().length ? `${metalPaint}
     <div class="sort" role="group" aria-label="Sort badges"><button data-s="new" aria-pressed="true">Last to first</button><button data-s="old" aria-pressed="false">First to last</button></div>
-    <ul class="badges"></ul>` : '<p>Finish a book, a section or the whole Bible to earn a badge.</p>'}`;
-  if (!mine.length) return;
-  const show = newest => { $('.badges').innerHTML = (newest ? [...mine].reverse() : mine).map(badge).join(''); const g = $('.ribbon.gold'); if (g) shimmer(g); };
+    <p class="hint">Touch and hold a badge to delete it.</p>
+    <ul class="badges"></ul>` : `<p>${archive ? 'No archived badges.' : 'Finish a book, a section or the whole Bible to earn a badge.'}</p>`}${stored ? `<a class="quietlink" href="#/badges/archive">Archived badges (${stored})</a>` : ''}`;
+  if (!mine().length) return;
+  let newest = true;
+  const show = () => { const l = mine(); $('.badges').innerHTML = (newest ? l.reverse() : l).map(badge).join(''); view.querySelectorAll('.ribbon.gold').forEach(shimmer); };
   $('.sort').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    $('.sort').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); show(b.dataset.s === 'new');
+    $('.sort').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); newest = b.dataset.s === 'new'; show();
   };
   $('.badges').onclick = e => { if (e.target.closest('.gold')) askToTilt(); };
-  show(true);
+  if (!sample) onHold($('.badges'), 'li', li => {
+    const b = state.badges.find(x => x.id === li.dataset.id && x.t === +li.dataset.t); if (!b) return;
+    ask('Delete this badge?', `${called(b)}, ${monthYear(b.t)}`, art(b), [['Delete badge', () => {
+      const kept = keepBadges(), here = location.hash;
+      state.badges = state.badges.filter(x => x !== b); award(); save();
+      if (mine().length) show(); else route();
+      toast('Badge deleted', 'Undo', () => { putBack(kept); save(); if (location.hash === here) route(); });
+    }], ['Keep it']]);
+    const g = popup.querySelector('.gold'); if (g) shimmer(g);
+  });
+  show();
 }
 
 // The gold badge catches the light as the phone tips. Without a tilt sensor it drifts gently by itself.
@@ -689,11 +751,11 @@ function settingsScreen() {
   $('#ver').onchange = e => { state.version = e.target.value; save(); };
   $('#out').onclick = async () => {
     const n = chaptersRead(), notes = noteCount();
-    if (!n && !notes) return toast('There’s nothing to back up yet. No chapters are marked here.');
+    if (!n && !notes && !state.badges.length) return toast('There’s nothing to back up yet. No chapters are marked here.');
     const day = new Date(), stamp = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(v => String(v).padStart(2, '0')).join('-');
-    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, notes: state.notes, earned: state.earned, palette: state.palette, version: state.version })], `bible-bookcase-backup-${stamp}.json`, { type: 'application/json' });
+    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, notes: state.notes, badges: state.badges, finished: state.finished, last: state.last, palette: state.palette, version: state.version })], `bible-bookcase-backup-${stamp}.json`, { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
-    toast(`Backup made with ${tally(n, notes)}`);
+    toast(`Backup made with ${n || notes ? tally(n, notes) : plural(state.badges.length, 'badge')}`);
   };
   $('#in').onclick = () => $('#file').click();
   $('#file').onchange = async e => {
@@ -702,22 +764,30 @@ function settingsScreen() {
     try {
       const d = JSON.parse(await f.text()); if (d.app !== 'bible-track') throw 0;
       const add = clean(d.read), notes = cleanNotes(d.notes), old = chaptersRead(); let newNotes = 0;
-      if (!Object.keys(add).length && !Object.keys(notes).length) return toast('That backup is empty. Look for an older backup file.');
+      const theirs = badgeData(d);
+      if (!Object.keys(add).length && !Object.keys(notes).length && !theirs.badges.length) return toast('That backup is empty. Look for an older backup file.');
       for (const id in add) state.read[id] = [...new Set([...(state.read[id] || []), ...add[id]])].sort((a, b) => a - b);
       // A note never replaces a different one already here: both are kept.
       for (const id in notes) for (const c in notes[id]) {
         const here = noteOn(id, c), saved = notes[id][c]; if (here.includes(saved)) continue;
         (state.notes[id] = state.notes[id] || {})[c] = !here || saved.includes(here) ? saved : here + '\n\n' + saved; newNotes++;
       }
-      const dates = cleanEarned(d.earned);
-      for (const id in dates) if (isDone(id)) state.earned[id] = Math.min(dates[id], state.earned[id] || Infinity);
-      stamp();
+      const had = state.badges.length;
+      for (const b of theirs.badges) {
+        const same = state.badges.find(x => x.id === b.id && Math.abs(x.t - b.t) < DAY);
+        if (same) same.t = Math.min(same.t, b.t); else state.badges.push(b);
+      }
+      // Only the whole Bible can have more than one badge out at a time.
+      for (const id of BADGES) if (id !== 'bible') badgesFor(id).sort((a, b) => b.t - a.t).slice(1).forEach(b => { b.old = true; });
+      for (const id in theirs.finished) if (isDone(id)) state.finished[id] = state.finished[id] || theirs.finished[id];
+      for (const id in theirs.last) state.last[id] = Math.max(state.last[id] || 0, theirs.last[id]);
+      const newBadges = state.badges.length - had; award();
       const looks = state.palette + state.version;
       if (PALETTES[d.palette]) state.palette = d.palette;
       if (VERSIONS.some(v => v[0] === d.version)) state.version = d.version;
       const restyled = looks !== state.palette + state.version;
       save(); paint(); settingsScreen(); const more = chaptersRead() - old;
-      toast(more || newNotes ? `Backup restored, ${tally(more, newNotes)} added` : restyled ? 'Theme color and translation restored' : 'Everything in that backup is already here');
+      toast(more || newNotes ? `Backup restored, ${tally(more, newNotes)} added` : newBadges ? `Backup restored, ${plural(newBadges, 'badge')} added` : restyled ? 'Theme color and translation restored' : 'Everything in that backup is already here');
     } catch (err) { toast('That file isn’t a Bible Bookcase backup. Choose the file named bible-bookcase-backup.'); }
   };
   $('#tell').onclick = () => {
@@ -728,8 +798,17 @@ function settingsScreen() {
   };
   $('#wipe').onclick = () => {
     if (!chaptersRead()) return toast('There’s nothing marked yet');
-    const old = state.read, dates = state.earned; state.read = {}; state.earned = {}; save();
-    toast(noteCount() ? 'All reading cleared. Your notes are still here.' : 'All reading cleared', 'Undo', () => { state.read = old; state.earned = dates; save(); route(); });
+    const clear = archive => {
+      const old = state.read, kept = keepBadges();
+      if (archive) state.badges.forEach(b => { if (b.id !== 'bible') b.old = true; });
+      state.read = {}; state.finished = {}; award(); save();
+      toast(archive ? 'Reading cleared and badges archived' : 'All reading cleared', 'Undo', () => { state.read = old; putBack(kept); save(); route(); });
+    };
+    const count = state.badges.filter(b => !b.old && b.id !== 'bible').length, gold = badgesFor('bible').length;
+    const text = `Every chapter will be unmarked.${noteCount() ? ' Your notes will stay.' : ''}`;
+    if (!count) return ask('Clear all your reading?', text + (gold ? ' Your gold Bible badge always stays.' : ''), '', [['Clear my reading', () => clear(false)], ['Cancel']]);
+    ask('Clear all your reading?', `${text} Do you want to archive your ${plural(count, 'badge')} too?${gold ? ' Your gold Bible badge always stays.' : ''}`, '',
+      [['Clear and archive badges', () => clear(true)], ['Clear and keep badges', () => clear(false)], ['Cancel']]);
   };
 }
 
@@ -768,20 +847,20 @@ $('#praise').onclick = hidePraise;
 let shelfScroll = 0, last = '';
 addEventListener('scroll', () => { if (last === 'shelf') shelfScroll = scrollY; }, { passive: true });
 function route() {
-  hidePraise(); closeNote();
+  hidePraise(); closeNote(); closePopup();
   clearTimeout(celebrateTimer);
   const [, page, id] = location.hash.split('/');
   last = '';
   if (page === 'book' && BOOKS[id]) bookScreen(id);
-  else if (page === 'share' && isDone(id)) finishScreen(id);
+  else if (page === 'share' && (isDone(id) || state.badges.some(b => b.id === id))) finishScreen(id);
   else if (page === 'settings') settingsScreen();
-  else if (page === 'badges') badgesScreen(id === 'sample');
+  else if (page === 'badges') badgesScreen(id);
   else { shelfScreen(); last = 'shelf'; }
   document.body.className = last ? 'home' : BOOKS[id] ? 'inbook' : 'sub';
   if (last) fitNames();
   scrollTo(0, last ? shelfScroll : 0);
 }
-addEventListener('hashchange', e => { fromBadges = /#\/badges$/.test(e.oldURL) && /#\/share\//.test(e.newURL); route(); view.focus({ preventScroll: true }); });
+addEventListener('hashchange', e => { fromBadges = /#\/share\//.test(e.newURL) && (/#\/badges(\/archive)?$/.exec(e.oldURL) || [''])[0]; route(); view.focus({ preventScroll: true }); });
 addEventListener('storage', e => { if (e.key === KEY) { load(); paint(); route(); } });
 load(); paint(); route();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
