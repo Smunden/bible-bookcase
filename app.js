@@ -512,9 +512,12 @@ function settingsScreen() {
   };
   $('#ver').onchange = e => { state.version = e.target.value; save(); };
   $('#out').onclick = async () => {
-    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, palette: state.palette, version: state.version })], 'bible-bookcase-backup.json', { type: 'application/json' });
+    const n = chaptersRead();
+    if (!n) return toast('There’s nothing to back up yet. No chapters are marked here.');
+    const day = new Date(), stamp = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(v => String(v).padStart(2, '0')).join('-');
+    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, palette: state.palette, version: state.version })], `bible-bookcase-backup-${stamp}.json`, { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
-    toast('Backup saved to your downloads');
+    toast(`Backup made with ${plural(n, 'chapter')}`);
   };
   $('#in').onclick = () => $('#file').click();
   $('#file').onchange = async e => {
@@ -523,8 +526,10 @@ function settingsScreen() {
     try {
       const d = JSON.parse(await f.text()); if (d.app !== 'bible-track') throw 0;
       const add = clean(d.read), old = chaptersRead();
+      if (!Object.keys(add).length) return toast('That backup is empty. Look for an older backup file.');
       for (const id in add) state.read[id] = [...new Set([...(state.read[id] || []), ...add[id]])].sort((a, b) => a - b);
-      save(); toast(`Backup restored, ${plural(chaptersRead() - old, 'chapter')} added`);
+      save(); const more = chaptersRead() - old;
+      toast(more ? `Backup restored, ${plural(more, 'chapter')} added` : 'Everything in that backup is already here');
     } catch (err) { toast('That file isn’t a Bible Bookcase backup. Choose the file named bible-bookcase-backup.'); }
   };
   $('#tell').onclick = () => {
