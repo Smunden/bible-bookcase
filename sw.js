@@ -6,6 +6,7 @@ self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('bible-track-') && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  if (e.request.cache === 'no-store') return; // the pull-to-refresh check wants the web's answer, never a saved one
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     // Fonts and icons never change, so the saved copy is used right away.
@@ -13,7 +14,10 @@ self.addEventListener('fetch', e => {
     try {
       const r = await fetch(e.request, { cache: 'no-cache' });
       if (r.ok) e.waitUntil(cache.put(e.request, r.clone()));
-      return r;
+      // GitHub lets browsers reuse files for ten minutes without asking. "no-cache" makes them ask here every time.
+      if (!r.ok || r.redirected) return r;
+      const headers = new Headers(r.headers); headers.set('Cache-Control', 'no-cache');
+      return new Response(r.body, { status: r.status, statusText: r.statusText, headers });
     } catch (err) {
       return (await cache.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' && await cache.match('./')) || Response.error();
     }

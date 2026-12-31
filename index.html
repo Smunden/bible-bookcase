@@ -36,6 +36,9 @@ html{background:var(--first,#EEF1F7)}
 @keyframes sp-settle{from{transform:translateX(42.867%) scale(2.3)}}
 @keyframes sp-uncover{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @media(prefers-reduced-motion:reduce){#splash *{animation:none!important}}
+/* After a pull to refresh: just the icon. */
+#splash.icononly .sp-logo{animation:none;transform:translateX(42.867%) scale(2.3)}
+#splash.icononly .sp-word{visibility:hidden;animation:none}
 #splash.away{opacity:0;pointer-events:none}
 </style>
 <noscript><style>#splash{display:none}</style></noscript>
@@ -50,6 +53,7 @@ html{background:var(--first,#EEF1F7)}
     var c = JSON.parse(localStorage.getItem('bible-track:splash'));
     if (c) { document.documentElement.style.setProperty('--first', c[0]); s.style.cssText = c[1]; document.querySelector('meta[name=theme-color]').content = c[0]; }
   } catch (e) {}
+  try { if (sessionStorage.getItem('bible-track:refreshing')) { sessionStorage.removeItem('bible-track:refreshing'); s.className = 'icononly'; } } catch (e) {}
   setTimeout(function () { s.remove(); }, 8000); // never leave anyone stuck here
 })();
 </script>

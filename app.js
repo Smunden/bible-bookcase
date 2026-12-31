@@ -840,5 +840,76 @@ if (splash) {
     splash.classList.add('away'); setTimeout(() => splash.remove(), 300);
   });
 }
+
+// ---------- pull down to refresh ----------
+// Compares the files on the web with the ones this page started from, and reloads only if they differ.
+// Everything a person has done is already in localStorage, which a reload doesn't touch.
+const PARTS = ['./', 'style.css', 'app.js'];
+const REFRESHING = 'bible-track:refreshing'; // tells index.html to show the icon without the words
+let running = null; // sw.js keeps a copy of whatever this page loaded
+async function readRunning() {
+  if (!window.caches) return;
+  const texts = await Promise.all(PARTS.map(async f => { const c = await caches.match(new URL(f, location.origin + location.pathname)); return c ? c.text() : ''; }));
+  if (texts.every(Boolean)) running = texts.join('\n');
+}
+setTimeout(() => { readRunning().catch(() => {}); }, 3000);
+async function newerVersion() {
+  const stop = new AbortController(), late = setTimeout(() => stop.abort(), 10000);
+  try {
+    const texts = await Promise.all(PARTS.map(async f => {
+      const a = await fetch(f, { cache: 'no-store', signal: stop.signal }); // sw.js lets these straight through
+      if (!a.ok || a.redirected) throw 0;
+      return a.text();
+    }));
+    return texts.join('\n') !== running;
+  } finally { clearTimeout(late); }
+}
+const puller = document.createElement('div');
+puller.id = 'pull'; puller.setAttribute('role', 'status');
+puller.innerHTML = `<svg viewBox="0 0 214 214" aria-hidden="true">${LOGO.slice(0, LOGO.indexOf('<g transform="translate(254'))}</svg><span></span>`;
+document.body.append(puller);
+let pull = null, refreshing = false, pulledAt = 0;
+const showPull = p => { puller.style.setProperty('--p', p.toFixed(3)); };
+const dropPull = () => { pull = null; puller.classList.remove('live'); showPull(0); };
+async function refresh() {
+  refreshing = true; puller.classList.add('busy'); showPull(1); puller.lastChild.textContent = 'Checking for a new version';
+  const pause = new Promise(r => setTimeout(r, 1300));
+  let found = false, offline = false;
+  try { found = await newerVersion(); } catch (e) { offline = true; }
+  await pause;
+  // Someone may have opened a note while this was checking. Leave them be; the next pull will find it.
+  if (found && !note.open && !popup.open) {
+    try { sessionStorage.setItem(REFRESHING, '1'); } catch (e) { /* the usual opening plays instead */ }
+    if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(g => g && g.update()).catch(() => {});
+    location.reload(); return;
+  }
+  puller.classList.remove('busy'); puller.lastChild.textContent = ''; dropPull(); refreshing = false;
+  if (offline) toast('Couldn’t check for a new version. You can keep using this one.');
+}
+document.addEventListener('touchstart', e => {
+  if (pull) dropPull();
+  if (refreshing || e.touches.length !== 1 || scrollY > 0 || $('#splash') || note.open || popup.open || e.target.closest('select, input, textarea, .turn, #toast')) return;
+  pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, on: false, p: 0 };
+}, { passive: true });
+// Only a downward drag that starts at the very top is taken over. Every other touch scrolls as usual.
+document.addEventListener('touchmove', e => {
+  if (!pull) return;
+  const dx = e.touches[0].clientX - pull.x, dy = e.touches[0].clientY - pull.y;
+  if (!pull.on) {
+    if (!dx && !dy) return;
+    if (e.touches.length !== 1 || dy <= Math.abs(dx) || scrollY > 0 || !e.cancelable || note.open || popup.open) { pull = null; return; }
+    pull.on = true;
+  }
+  if (note.open || popup.open || e.touches.length !== 1) return dropPull();
+  if (e.cancelable) e.preventDefault();
+  if (dy > 10) { touch = null; pulledAt = Date.now(); puller.style.cssText = logoColors(); puller.classList.add('live'); }
+  if (dy < 0) scrollTo(0, -dy); // changed their mind and scrolled down instead
+  pull.p = Math.max(0, Math.min(1, (dy - 10) / 110)); showPull(pull.p);
+}, { passive: false });
+document.addEventListener('touchend', () => { if (!pull) return; const go = pull.on && pull.p >= 1; dropPull(); if (go) refresh(); });
+document.addEventListener('touchcancel', () => { if (pull) dropPull(); });
+// Letting go of a pull isn't a tap on whatever was under the finger.
+document.addEventListener('click', e => { if (Date.now() - pulledAt < 350) { e.preventDefault(); e.stopPropagation(); } }, true);
+
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
