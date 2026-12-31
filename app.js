@@ -325,7 +325,7 @@ function bookScreen(id) {
     <div style="${vars(b.shelf)}">
     <div class="top bar">${backArrow}<div class="head"><h1>${b.name}</h1><p id="count"></p></div>${shareButton(`Share ${b.name}`)}</div>
     <p class="hint">Touch and hold a chapter to add a note.</p>
-    <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => `<label class="ch" data-c="${i + 1}"><input type="checkbox"${state.haptics ? ' switch' : ''}><span>${i + 1}</span></label>`).join('')}</div>
+    <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => state.haptics ? `<label class="ch" data-c="${i + 1}"><input type="checkbox" switch><span>${i + 1}</span></label>` : `<button class="ch" data-c="${i + 1}">${i + 1}</button>`).join('')}</div>
     <div class="yv"><label for="yvc">Read in the YouVersion Bible app</label>
       <select id="yvc">${Array.from({ length: b.n }, (_, i) => `<option value="${i + 1}">${id === 'PSA' ? 'Psalm' : 'Chapter'} ${i + 1}</option>`).join('')}</select>
       <a class="btn main" id="yv" target="_blank" rel="noopener">Open in YouVersion</a></div>
@@ -334,7 +334,7 @@ function bookScreen(id) {
   const sel = $('#yvc'), link = () => { $('#yv').href = yvLink(id, sel.value); };
   const refresh = () => {
     const read = new Set(state.read[id] || []);
-    view.querySelectorAll('.ch').forEach(x => { const on = read.has(+x.dataset.c); x.classList.toggle('read', on); x.firstChild.checked = on; });
+    view.querySelectorAll('.ch').forEach(x => { const on = read.has(+x.dataset.c); x.classList.toggle('read', on); const box = x.querySelector('input'); if (box) box.checked = on; else x.setAttribute('aria-pressed', on); });
     markNotes(id);
     $('#count').textContent = done(id) ? `You’ve read ${b.n === 1 ? 'the whole book' : `all ${b.n} chapters`}` : `${read.size} of ${plural(b.n, 'chapter')} read`;
     $('#whole').textContent = done(id) ? 'Clear this book' : 'Mark the whole book read';
@@ -355,10 +355,12 @@ function bookScreen(id) {
   };
   const grid = view.querySelector('.grid');
   onHold(grid, '.ch', ch => openNote(id, +ch.dataset.c));
-  // Each chapter is a hidden on/off switch, because a real tap on one is the only way a web app can
-  // give a little tick on an iPhone (an ordinary checkbox stays silent). Android phones have a vibrate command instead.
-  grid.onchange = e => {
-    const c = +e.target.closest('.ch').dataset.c; tick();
+  // With haptics on, each chapter is a hidden on/off switch, because a real tap on one is the only way a web app can
+  // give a little tick on an iPhone. With haptics off, each is an ordinary button. Android phones have a vibrate command instead.
+  grid.onchange = e => mark(e.target);
+  grid.onclick = e => { if (e.target.closest('button.ch')) mark(e.target); };
+  const mark = el => {
+    const c = +el.closest('.ch').dataset.c; tick();
     const s = new Set(state.read[id] || []); s.has(c) ? s.delete(c) : s.add(c);
     change([...s].sort((x, y) => x - y));
   };
@@ -372,7 +374,7 @@ const chapterName = (id, c) => BOOKS[id].n === 1 ? BOOKS[id].name : `${id === 'P
 function markNotes(id) {
   view.querySelectorAll('.ch').forEach(x => {
     const c = x.dataset.c, has = !!noteOn(id, c);
-    x.classList.toggle('noted', has); x.firstChild.setAttribute('aria-label', `Chapter ${c}${has ? ', has a note' : ''}`);
+    x.classList.toggle('noted', has); (x.querySelector('input') || x).setAttribute('aria-label', `Chapter ${c}${has ? ', has a note' : ''}`);
   });
 }
 let held = false;
@@ -722,7 +724,7 @@ function settingsScreen() {
     <h2>Make it yours</h2>
     <h3>Theme Color</h3><div class="pals">${Object.entries(PALETTES).map(([k, [name, bg, ink, c]]) => `<button class="pal" data-p="${k}" aria-pressed="${k === state.palette}" style="background:${bg};color:${ink}"><div>${c.split(' ').map((h, i) => `<i style="background:${h};height:${72 + i * 5 % 4 * 9}%"></i>`).join('')}</div>${name}</button>`).join('')}</div>
     <div class="line"><label for="ver"><b>Bible translation</b><br>For YouVersion links</label><select id="ver">${VERSIONS.map(([v, n]) => `<option value="${v}"${v === state.version ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
-    <label class="line"><span><b>Haptic feedback</b><br>A small tick when you mark a chapter</span><span class="toggle"><input type="checkbox" switch id="haptics"${state.haptics ? ' checked' : ''}><i></i></span></label>
+    <button class="line" id="haptics" role="switch" aria-checked="${state.haptics}"><span><b>Haptic feedback</b><br>A small tick when you mark a chapter</span><i class="toggle"></i></button>
     <h2>Your reading</h2>
     <h3>Backup</h3><p>Your reading and notes are saved only on this device.</p>
     <div class="row"><button id="out">Save a backup</button><button id="in">Restore a backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
@@ -734,7 +736,7 @@ function settingsScreen() {
     view.querySelectorAll('.pal').forEach(x => x.setAttribute('aria-pressed', x === b));
   };
   $('#ver').onchange = e => { state.version = e.target.value; save(); };
-  $('#haptics').onchange = e => { state.haptics = e.target.checked; save(); tick(); };
+  $('#haptics').onclick = () => { state.haptics = !state.haptics; $('#haptics').setAttribute('aria-checked', state.haptics); save(); tick(); };
   $('#out').onclick = async () => {
     const n = chaptersRead(), notes = noteCount();
     if (!n && !notes && !state.badges.length) return toast('There’s nothing to back up yet. No chapters are marked here.');
