@@ -1,5 +1,5 @@
 'use strict';
-/* Bible Bookcase. The only Bible text here is the short list in VERSES; chapters open in YouVersion. */
+/* Bible Bookcase. The only Bible text here is the short list in BOOK_VERSES; chapters open in YouVersion. */
 
 // ---------- books ----------
 const BOOKS = {};
@@ -60,35 +60,7 @@ const pal = () => { const [name, bg, ink, c] = PALETTES[state.palette]; return {
 const shades = shelf => { const p = pal(), c = p.colors[shelf]; const soft = state.palette === 'pastel'; /* pale colors need a stronger tint to show */ return { tint: mix(c, p.bg, soft ? .36 : .16), part: mix(c, p.bg, soft ? .66 : .42), full: c, on: on(c) }; };
 const vars = shelf => { const s = shades(shelf); return `--tint:${s.tint};--part:${s.part};--full:${s.full};--on:${s.on}`; };
 
-// Shown after a chapter is marked. Berean Standard Bible, public domain.
-const VERSES = [
-  ["Joshua 1:8", "This Book of the Law must not depart from your mouth; meditate on it day and night, so that you may be careful to do everything written in it. For then you will prosper and succeed in all you do."],
-  ["Psalm 1:2", "But his delight is in the Law of the LORD, and on His law he meditates day and night."],
-  ["Psalm 19:7", "The Law of the LORD is perfect, reviving the soul; the testimony of the LORD is trustworthy, making wise the simple."],
-  ["Psalm 19:8", "The precepts of the LORD are right, bringing joy to the heart; the commandments of the LORD are radiant, giving light to the eyes."],
-  ["Psalm 119:11", "I have hidden Your word in my heart that I might not sin against You."],
-  ["Psalm 119:18", "Open my eyes that I may see wondrous things from Your law."],
-  ["Psalm 119:103", "How sweet are Your words to my taste—sweeter than honey in my mouth!"],
-  ["Psalm 119:105", "Your word is a lamp to my feet and a light to my path."],
-  ["Psalm 119:130", "The unfolding of Your words gives light; it informs the simple."],
-  ["Proverbs 30:5", "Every word of God is flawless; He is a shield to those who take refuge in Him."],
-  ["Isaiah 40:8", "The grass withers and the flowers fall, but the word of our God stands forever."],
-  ["Isaiah 55:11", "…so My word that proceeds from My mouth will not return to Me empty, but it will accomplish what I please, and it will prosper where I send it."],
-  ["Jeremiah 15:16", "Your words were found, and I ate them. Your words became my joy and my heart’s delight. For I bear Your name, O LORD God of Hosts."],
-  ["Matthew 4:4", "But Jesus answered, “It is written: ‘Man shall not live on bread alone, but on every word that comes from the mouth of God.’”"],
-  ["Romans 15:4", "For everything that was written in the past was written for our instruction, so that through endurance and the encouragement of the Scriptures, we might have hope."],
-  ["Hebrews 4:12", "For the word of God is living and active. Sharper than any double-edged sword, it pierces even to dividing soul and spirit, joints and marrow. It judges the thoughts and intentions of the heart."],
-  ["Isaiah 30:21", "And whether you turn to the right or to the left, your ears will hear this command behind you: “This is the way. Walk in it.”"],
-  ["Jeremiah 33:3", "Call to Me, and I will answer and show you great and unsearchable things you do not know."],
-  ["Luke 11:28", "But He replied, “Blessed rather are those who hear the word of God and obey it.”"],
-  ["John 10:27", "My sheep listen to My voice; I know them, and they follow Me."],
-  ["Romans 10:17", "Consequently, faith comes by hearing, and hearing by the word of Christ."],
-  ["James 1:22", "Be doers of the word, and not hearers only. Otherwise, you are deceiving yourselves."],
-  ["2 Timothy 3:16–17", "All Scripture is God-breathed and is useful for instruction, for conviction, for correction, and for training in righteousness, so that the man of God may be complete, fully equipped for every good work."],
-  ["John 8:31–32", "If you continue in My word, you are truly My disciples. Then you will know the truth, and the truth will set you free."],
-];
-
-// Shown when a book is finished: one well-known verse from each. Also Berean Standard Bible.
+// Shown when a book is finished: one well-known verse from each. Berean Standard Bible, public domain.
 const BOOK_VERSES = {
   "GEN": ["Genesis 1:1", "In the beginning God created the heavens and the earth."],
   "EXO": ["Exodus 14:14", "The LORD will fight for you; you need only to be still."],
@@ -174,7 +146,7 @@ const logo = () => `<svg viewBox="0 0 1500 214" role="img" aria-label="Bible Boo
 // ---------- saved progress ----------
 // Keeps the app’s first name on purpose: changing this would lose everyone’s saved reading.
 const KEY = 'bible-track:v1';
-const state = { read: {}, notes: {}, badges: [], finished: {}, last: {}, palette: 'glass', version: '111', queue: [] };
+const state = { read: {}, notes: {}, badges: [], finished: {}, last: {}, palette: 'glass', version: '111' };
 function clean(raw) {
   const out = {};
   for (const id of ALL) {
@@ -236,7 +208,6 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY)) || {};
     state.read = clean(s.read); state.notes = cleanNotes(s.notes); Object.assign(state, badgeData(s));
-    if (Array.isArray(s.queue)) state.queue = s.queue.filter(i => VERSES[i]);
     if (PALETTES[s.palette]) state.palette = s.palette;
     if (VERSIONS.some(v => v[0] === s.version)) state.version = s.version;
   } catch (e) { /* first visit, or storage is off */ }
@@ -353,7 +324,7 @@ function bookScreen(id) {
     <div style="${vars(b.shelf)}">
     <div class="top bar">${backArrow}<div class="head"><h1>${b.name}</h1><p id="count"></p></div>${shareButton(`Share ${b.name}`)}</div>
     <p class="hint">Touch and hold a chapter to add a note.</p>
-    <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => `<button class="ch" data-c="${i + 1}" aria-label="Chapter ${i + 1}">${i + 1}</button>`).join('')}</div>
+    <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => `<label class="ch" data-c="${i + 1}"><input type="checkbox" switch><span>${i + 1}</span></label>`).join('')}</div>
     <div class="yv"><label for="yvc">Read in the YouVersion Bible app</label>
       <select id="yvc">${Array.from({ length: b.n }, (_, i) => `<option value="${i + 1}">${id === 'PSA' ? 'Psalm' : 'Chapter'} ${i + 1}</option>`).join('')}</select>
       <a class="btn main" id="yv" target="_blank" rel="noopener">Open in YouVersion</a></div>
@@ -362,7 +333,7 @@ function bookScreen(id) {
   const sel = $('#yvc'), link = () => { $('#yv').href = yvLink(id, sel.value); };
   const refresh = () => {
     const read = new Set(state.read[id] || []);
-    view.querySelectorAll('.ch').forEach(x => x.setAttribute('aria-pressed', read.has(+x.dataset.c)));
+    view.querySelectorAll('.ch').forEach(x => { const on = read.has(+x.dataset.c); x.classList.toggle('read', on); x.firstChild.checked = on; });
     markNotes(id);
     $('#count').textContent = done(id) ? `You’ve read ${b.n === 1 ? 'the whole book' : `all ${b.n} chapters`}` : `${read.size} of ${plural(b.n, 'chapter')} read`;
     $('#whole').textContent = done(id) ? 'Clear this book' : 'Mark the whole book read';
@@ -376,17 +347,17 @@ function bookScreen(id) {
     award(); save(); refresh();
     const fresh = [id, ...GROUPS.map(g => g.id)].filter(x => isDone(x) && !was.includes(x));
     if (fresh.length) {
-      hidePraise();
       celebrate = true; alsoFinished = fresh.at(-1) === id ? '' : fresh.at(-1);
-      celebrateTimer = setTimeout(() => { location.hash = '#/share/' + id; }, 550);
-    } else if (list.length > before.length) praise(b.shelf);
-    else hidePraise();
+      celebrateTimer = setTimeout(() => { location.hash = '#/share/' + id; }, 750);
+    }
     if (undoable) toast(badgesFor(id).length ? `${b.name} cleared. Its badge stays.` : `${b.name} cleared`, 'Undo', () => { state.read[id] = before; putBack(kept); save(); if (location.hash === '#/book/' + id) refresh(); else route(); });
   };
   const grid = view.querySelector('.grid');
   onHold(grid, '.ch', ch => openNote(id, +ch.dataset.c));
-  grid.onclick = e => {
-    const c = +(e.target.closest('.ch') || { dataset: {} }).dataset.c; if (!c) return;
+  // Each chapter is a hidden on/off switch, because a real tap on one is the only way a web app can
+  // give a little tick on an iPhone. Android phones have a vibrate command instead.
+  grid.onchange = e => {
+    const c = +e.target.closest('.ch').dataset.c; if (navigator.vibrate) navigator.vibrate(12);
     const s = new Set(state.read[id] || []); s.has(c) ? s.delete(c) : s.add(c);
     change([...s].sort((x, y) => x - y));
   };
@@ -399,7 +370,7 @@ const chapterName = (id, c) => BOOKS[id].n === 1 ? BOOKS[id].name : `${id === 'P
 function markNotes(id) {
   view.querySelectorAll('.ch').forEach(x => {
     const c = x.dataset.c, has = !!noteOn(id, c);
-    x.classList.toggle('noted', has); x.setAttribute('aria-label', `Chapter ${c}${has ? ', has a note' : ''}`);
+    x.classList.toggle('noted', has); x.firstChild.setAttribute('aria-label', `Chapter ${c}${has ? ', has a note' : ''}`);
   });
 }
 let held = false;
@@ -429,7 +400,7 @@ document.body.append(note);
 const noteText = note.querySelector('textarea');
 let noteAt = null, noteOpened = 0;
 function openNote(id, c) {
-  hidePraise(); $('#toast').classList.remove('on');
+  $('#toast').classList.remove('on');
   noteAt = [id, c]; noteOpened = Date.now();
   note.style.cssText = vars(BOOKS[id].shelf); fitNote();
   $('#notefor').textContent = chapterName(id, c); note.querySelector('.trouble').textContent = '';
@@ -472,7 +443,7 @@ const popup = document.createElement('dialog');
 popup.id = 'popup'; popup.setAttribute('aria-labelledby', 'asking'); document.body.append(popup);
 let askedAt = 0;
 function ask(title, text, art, choices) {
-  hidePraise(); $('#toast').classList.remove('on');
+  $('#toast').classList.remove('on');
   popup.innerHTML = `<div class="card">${art}<h2 id="asking" tabindex="-1"></h2><p></p><div class="choices">${choices.map((c, i) => `<button class="btn${i ? '' : ' main'}" data-i="${i}">${c[0]}</button>`).join('')}</div></div>`;
   $('#asking').textContent = title; popup.querySelector('p').textContent = text; askedAt = Date.now();
   popup.onclick = e => {
@@ -830,35 +801,11 @@ function toast(msg, action, fn) {
   t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), action ? 10000 : 4500);
 }
 
-// ---------- well done ----------
-// Verses come up in a shuffled order, and all of them are used before any repeats.
-let praiseTimer, praisedAt = 0;
-function praise(shelf) {
-  const box = $('#praise'), showing = box.classList.contains('on');
-  clearTimeout(praiseTimer);
-  // Marking several chapters quickly keeps the same verse up instead of flashing through them.
-  if (!showing || Date.now() - praisedAt > 2500) {
-    if (!state.queue.length) {
-      state.queue = VERSES.map((_, i) => i);
-      for (let i = state.queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [state.queue[i], state.queue[j]] = [state.queue[j], state.queue[i]]; }
-    }
-    const [ref, text] = VERSES[state.queue.pop()]; save();
-    box.style.cssText = vars(shelf);
-    box.innerHTML = '<b></b><span></span><i></i>';
-    box.children[0].textContent = 'Well done!'; box.children[1].textContent = text; box.children[2].textContent = ref;
-    praisedAt = Date.now();
-  }
-  $('#toast').classList.remove('on'); box.classList.add('on');
-  praiseTimer = setTimeout(hidePraise, 5000 + box.textContent.length * 35);
-}
-function hidePraise() { clearTimeout(praiseTimer); $('#praise').classList.remove('on'); }
-$('#praise').onclick = hidePraise;
-
 // ---------- moving around ----------
 let shelfScroll = 0, last = '';
 addEventListener('scroll', () => { if (last === 'shelf') shelfScroll = scrollY; }, { passive: true });
 function route() {
-  hidePraise(); closeNote(); closePopup();
+  closeNote(); closePopup();
   clearTimeout(celebrateTimer);
   const [, page, id] = location.hash.split('/');
   last = '';
