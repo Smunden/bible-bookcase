@@ -146,7 +146,7 @@ const logo = () => `<svg viewBox="0 0 1500 214" role="img" aria-label="Bible Boo
 // ---------- saved progress ----------
 // Keeps the app’s first name on purpose: changing this would lose everyone’s saved reading.
 const KEY = 'bible-track:v1';
-const state = { read: {}, notes: {}, badges: [], finished: {}, last: {}, palette: 'glass', version: '111' };
+const state = { read: {}, notes: {}, badges: [], finished: {}, last: {}, palette: 'glass', version: '111', haptics: true };
 function clean(raw) {
   const out = {};
   for (const id of ALL) {
@@ -210,6 +210,7 @@ function load() {
     state.read = clean(s.read); state.notes = cleanNotes(s.notes); Object.assign(state, badgeData(s));
     if (PALETTES[s.palette]) state.palette = s.palette;
     if (VERSIONS.some(v => v[0] === s.version)) state.version = s.version;
+    state.haptics = s.haptics !== false;
   } catch (e) { /* first visit, or storage is off */ }
   if (award()) save();
 }
@@ -324,7 +325,7 @@ function bookScreen(id) {
     <div style="${vars(b.shelf)}">
     <div class="top bar">${backArrow}<div class="head"><h1>${b.name}</h1><p id="count"></p></div>${shareButton(`Share ${b.name}`)}</div>
     <p class="hint">Touch and hold a chapter to add a note.</p>
-    <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => `<label class="ch" data-c="${i + 1}"><input type="checkbox" switch><span>${i + 1}</span></label>`).join('')}</div>
+    <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => `<label class="ch" data-c="${i + 1}"><input type="checkbox"${state.haptics ? ' switch' : ''}><span>${i + 1}</span></label>`).join('')}</div>
     <div class="yv"><label for="yvc">Read in the YouVersion Bible app</label>
       <select id="yvc">${Array.from({ length: b.n }, (_, i) => `<option value="${i + 1}">${id === 'PSA' ? 'Psalm' : 'Chapter'} ${i + 1}</option>`).join('')}</select>
       <a class="btn main" id="yv" target="_blank" rel="noopener">Open in YouVersion</a></div>
@@ -355,9 +356,9 @@ function bookScreen(id) {
   const grid = view.querySelector('.grid');
   onHold(grid, '.ch', ch => openNote(id, +ch.dataset.c));
   // Each chapter is a hidden on/off switch, because a real tap on one is the only way a web app can
-  // give a little tick on an iPhone. Android phones have a vibrate command instead.
+  // give a little tick on an iPhone (an ordinary checkbox stays silent). Android phones have a vibrate command instead.
   grid.onchange = e => {
-    const c = +e.target.closest('.ch').dataset.c; if (navigator.vibrate) navigator.vibrate(12);
+    const c = +e.target.closest('.ch').dataset.c; tick();
     const s = new Set(state.read[id] || []); s.has(c) ? s.delete(c) : s.add(c);
     change([...s].sort((x, y) => x - y));
   };
@@ -366,6 +367,7 @@ function bookScreen(id) {
 }
 
 // ---------- notes: touch and hold a chapter ----------
+const tick = () => { if (state.haptics && navigator.vibrate) navigator.vibrate(12); };
 const chapterName = (id, c) => BOOKS[id].n === 1 ? BOOKS[id].name : `${id === 'PSA' ? 'Psalm' : BOOKS[id].name} ${c}`;
 function markNotes(id) {
   view.querySelectorAll('.ch').forEach(x => {
@@ -720,6 +722,7 @@ function settingsScreen() {
     <h2>Make it yours</h2>
     <h3>Theme Color</h3><div class="pals">${Object.entries(PALETTES).map(([k, [name, bg, ink, c]]) => `<button class="pal" data-p="${k}" aria-pressed="${k === state.palette}" style="background:${bg};color:${ink}"><div>${c.split(' ').map((h, i) => `<i style="background:${h};height:${72 + i * 5 % 4 * 9}%"></i>`).join('')}</div>${name}</button>`).join('')}</div>
     <div class="line"><label for="ver"><b>Bible translation</b><br>For YouVersion links</label><select id="ver">${VERSIONS.map(([v, n]) => `<option value="${v}"${v === state.version ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+    <label class="line"><span><b>Haptic feedback</b><br>A small tick when you mark a chapter</span><span class="toggle"><input type="checkbox" switch id="haptics"${state.haptics ? ' checked' : ''}><i></i></span></label>
     <h2>Your reading</h2>
     <h3>Backup</h3><p>Your reading and notes are saved only on this device.</p>
     <div class="row"><button id="out">Save a backup</button><button id="in">Restore a backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
@@ -731,11 +734,12 @@ function settingsScreen() {
     view.querySelectorAll('.pal').forEach(x => x.setAttribute('aria-pressed', x === b));
   };
   $('#ver').onchange = e => { state.version = e.target.value; save(); };
+  $('#haptics').onchange = e => { state.haptics = e.target.checked; save(); tick(); };
   $('#out').onclick = async () => {
     const n = chaptersRead(), notes = noteCount();
     if (!n && !notes && !state.badges.length) return toast('There’s nothing to back up yet. No chapters are marked here.');
     const day = new Date(), stamp = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(v => String(v).padStart(2, '0')).join('-');
-    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, notes: state.notes, badges: state.badges, finished: state.finished, last: state.last, palette: state.palette, version: state.version })], `bible-bookcase-backup-${stamp}.json`, { type: 'application/json' });
+    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, notes: state.notes, badges: state.badges, finished: state.finished, last: state.last, palette: state.palette, version: state.version, haptics: state.haptics })], `bible-bookcase-backup-${stamp}.json`, { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
     toast(`Backup made with ${n || notes ? tally(n, notes) : plural(state.badges.length, 'badge')}`);
   };
@@ -764,12 +768,13 @@ function settingsScreen() {
       for (const id in theirs.finished) if (isDone(id)) state.finished[id] = state.finished[id] || theirs.finished[id];
       for (const id in theirs.last) state.last[id] = Math.max(state.last[id] || 0, theirs.last[id]);
       const newBadges = state.badges.length - had; award();
-      const looks = state.palette + state.version;
+      const looks = state.palette + state.version + state.haptics;
       if (PALETTES[d.palette]) state.palette = d.palette;
       if (VERSIONS.some(v => v[0] === d.version)) state.version = d.version;
-      const restyled = looks !== state.palette + state.version;
+      if (typeof d.haptics === 'boolean') state.haptics = d.haptics;
+      const restyled = looks !== state.palette + state.version + state.haptics;
       save(); paint(); settingsScreen(); const more = chaptersRead() - old;
-      toast(more || newNotes ? `Backup restored, ${tally(more, newNotes)} added` : newBadges ? `Backup restored, ${plural(newBadges, 'badge')} added` : restyled ? 'Theme color and translation restored' : 'Everything in that backup is already here');
+      toast(more || newNotes ? `Backup restored, ${tally(more, newNotes)} added` : newBadges ? `Backup restored, ${plural(newBadges, 'badge')} added` : restyled ? 'Settings restored' : 'Everything in that backup is already here');
     } catch (err) { toast('That file isn’t a Bible Bookcase backup. Choose the file named bible-bookcase-backup.'); }
   };
   $('#tell').onclick = () => {
