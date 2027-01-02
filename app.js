@@ -2,8 +2,8 @@
 /* Bible Bookcase. The only Bible text here is the short list in BOOK_VERSES; chapters open in YouVersion. */
 
 // ---------- books ----------
-const BOOKS = {};
-const SHELVES = [
+// The bookcase matches the books in the chosen translation: 66 or 73.
+const STANDARD = [
   ['Law', 'GEN Genesis 50|EXO Exodus 40|LEV Leviticus 27|NUM Numbers 36|DEU Deuteronomy 34'],
   ['History', 'JOS Joshua 24|JDG Judges 21|RUT Ruth 4|1SA 1 Samuel 31|2SA 2 Samuel 24|1KI 1 Kings 22|2KI 2 Kings 25|1CH 1 Chronicles 29|2CH 2 Chronicles 36|EZR Ezra 10|NEH Nehemiah 13|EST Esther 10'],
   ['Poetry and wisdom', 'JOB Job 42|PSA Psalms 150|PRO Proverbs 31|ECC Ecclesiastes 12|SNG Song of Songs 8'],
@@ -12,29 +12,48 @@ const SHELVES = [
   ['Gospels and Acts', 'MAT Matthew 28|MRK Mark 16|LUK Luke 24|JHN John 21|ACT Acts 28'],
   ['Paul’s letters', 'ROM Romans 16|1CO 1 Corinthians 16|2CO 2 Corinthians 13|GAL Galatians 6|EPH Ephesians 6|PHP Philippians 4|COL Colossians 4|1TH 1 Thessalonians 5|2TH 2 Thessalonians 3|1TI 1 Timothy 6|2TI 2 Timothy 4|TIT Titus 3|PHM Philemon 1'],
   ['General letters and Revelation', 'HEB Hebrews 13|JAS James 5|1PE 1 Peter 5|2PE 2 Peter 3|1JN 1 John 5|2JN 2 John 1|3JN 3 John 1|JUD Jude 1|REV Revelation 22'],
-].map(([name, s], shelf) => ({ name, ids: s.split('|').map(x => {
-  const m = x.match(/^(\S+) (.+) (\d+)$/);
-  BOOKS[m[1]] = { id: m[1], name: m[2], n: +m[3], shelf };
-  return m[1];
-}) }));
-const ALL = Object.keys(BOOKS);
-const at = i => SHELVES[i].ids;
-// Smallest to largest: finishing a chapter celebrates the largest one it completes.
-const GROUPS = [
-  { id: 'law', name: 'the Law', ids: at(0) },
-  { id: 'history', name: 'the Old Testament history books', ids: at(1) },
-  { id: 'poetry', name: 'the poetry and wisdom books', ids: at(2) },
-  { id: 'major', name: 'the major prophets', ids: at(3) },
-  { id: 'minor', name: 'the minor prophets', ids: at(4) },
-  { id: 'gospels', name: 'the Gospels', ids: at(5).slice(0, 4) },
-  { id: 'paul', name: 'Paul’s letters', ids: at(6) },
-  { id: 'general', name: 'the general letters', ids: at(7).slice(0, 8) },
-  { id: 'prophets', name: 'the prophets', ids: [...at(3), ...at(4)] },
-  { id: 'nt', name: 'the New Testament', ids: [5, 6, 7].flatMap(at) },
-  { id: 'ot', name: 'the Old Testament', ids: [0, 1, 2, 3, 4].flatMap(at) },
-  { id: 'bible', name: 'the Bible', ids: ALL },
 ];
-const TOTAL = ALL.reduce((s, b) => s + BOOKS[b].n, 0);
+// What changes for a Catholic translation: these shelves, in the order Catholic Bibles use. Esther's 11th square is its chapters A to F.
+const CATHOLIC = {
+  1: 'JOS Joshua 24|JDG Judges 21|RUT Ruth 4|1SA 1 Samuel 31|2SA 2 Samuel 24|1KI 1 Kings 22|2KI 2 Kings 25|1CH 1 Chronicles 29|2CH 2 Chronicles 36|EZR Ezra 10|NEH Nehemiah 13|TOB Tobit 14|JDT Judith 16|EST Esther 11|1MA 1 Maccabees 16|2MA 2 Maccabees 15',
+  2: 'JOB Job 42|PSA Psalms 150|PRO Proverbs 31|ECC Ecclesiastes 12|SNG Song of Songs 8|WIS Wisdom 19|SIR Sirach 51',
+  3: 'ISA Isaiah 66|JER Jeremiah 52|LAM Lamentations 5|BAR Baruch 6|EZK Ezekiel 48|DAN Daniel 14',
+};
+// The New American Bible divides Joel into 4 chapters and Malachi into 3. The words are the same.
+const NAB_COUNTS = { JOL: 4, MAL: 3 };
+// Every chapter that any translation has, so nothing saved is thrown away when someone switches.
+const MOST = {};
+const shelfBooks = s => s.split('|').map(x => { const m = x.match(/^(\S+) (.+) (\d+)$/); return { id: m[1], name: m[2], n: +m[3] }; });
+[...STANDARD.map(s => s[1]), ...Object.values(CATHOLIC)].forEach(s => shelfBooks(s).forEach(b => { MOST[b.id] = Math.max(MOST[b.id] || 0, b.n, NAB_COUNTS[b.id] || 0); }));
+
+let BOOKS, SHELVES, ALL, GROUPS, TOTAL, BADGES, catholic = false, nab = false;
+function buildBookcase(kind) { // '' for the standard 66, or 'nrsv' or 'nab'
+  catholic = !!kind; nab = kind === 'nab'; BOOKS = {};
+  SHELVES = STANDARD.map(([name, s], shelf) => ({ name, ids: shelfBooks(catholic && CATHOLIC[shelf] || s).map(b => {
+    if (nab && NAB_COUNTS[b.id]) b.n = NAB_COUNTS[b.id];
+    BOOKS[b.id] = { ...b, shelf }; return b.id;
+  }) }));
+  ALL = Object.keys(BOOKS);
+  const at = i => SHELVES[i].ids;
+  // Smallest to largest: finishing a chapter celebrates the largest one it completes.
+  GROUPS = [
+    { id: 'law', name: 'the Law', ids: at(0) },
+    { id: 'history', name: 'the Old Testament history books', ids: at(1) },
+    { id: 'poetry', name: 'the poetry and wisdom books', ids: at(2) },
+    { id: 'major', name: 'the major prophets', ids: at(3) },
+    { id: 'minor', name: 'the minor prophets', ids: at(4) },
+    { id: 'gospels', name: 'the Gospels', ids: at(5).slice(0, 4) },
+    { id: 'paul', name: 'Paul’s letters', ids: at(6) },
+    { id: 'general', name: 'the general letters', ids: at(7).slice(0, 8) },
+    { id: 'prophets', name: 'the prophets', ids: [...at(3), ...at(4)] },
+    { id: 'nt', name: 'the New Testament', ids: [5, 6, 7].flatMap(at) },
+    { id: 'ot', name: 'the Old Testament', ids: [0, 1, 2, 3, 4].flatMap(at) },
+    { id: 'bible', name: 'the Bible', ids: ALL },
+  ];
+  TOTAL = ALL.reduce((s, b) => s + BOOKS[b].n, 0);
+  BADGES = [...ALL, ...GROUPS.map(g => g.id).filter(id => id !== 'prophets')];
+}
+buildBookcase('');
 
 // ---------- colors: one per shelf ----------
 const PALETTES = {
@@ -49,7 +68,13 @@ const PALETTES = {
   nicodemus: ['Nicodemus', '#261A2C', '#F3EAF0', '#F2B25C #C7CBE0 #E0809A #B59BE0 #E9D9A8 #8FB3D9 #D99A7A #93C9B8'],
   naomi:   ['Naomi', '#2B1B14', '#F8EFE6', '#E2505A #AEB03C #C9713B #3DB37C #2FBFD0 #D752A3 #D6E34F #9C5FE8'],
 };
-const VERSIONS = [['111', 'NIV'], ['59', 'ESV'], ['1', 'KJV'], ['114', 'NKJV'], ['116', 'NLT'], ['1713', 'CSB']];
+// YouVersion's number, abbreviation, full name and, for Catholic translations, which bookcase it uses.
+const VERSIONS = [
+  ['111', 'NIV', 'New International Version'], ['59', 'ESV', 'English Standard Version'], ['1', 'KJV', 'King James Version'],
+  ['114', 'NKJV', 'New King James Version'], ['116', 'NLT', 'New Living Translation'], ['1713', 'CSB', 'Christian Standard Bible'],
+  ['463', 'NABRE', 'New American Bible, Revised Edition', 'nab'], ['2015', 'NRSV-CI', 'New Revised Standard Version Catholic Interconfessional', 'nrsv'],
+];
+const kindOf = v => (VERSIONS.find(x => x[0] === v) || [])[3] || '';
 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => '#' + rgb(a).map((v, i) => Math.round(v * t + rgb(b)[i] * (1 - t)).toString(16).padStart(2, '0')).join('');
@@ -61,7 +86,15 @@ const shades = shelf => { const p = pal(), c = p.colors[shelf]; const soft = sta
 const vars = shelf => { const s = shades(shelf); return `--tint:${s.tint};--part:${s.part};--full:${s.full};--on:${s.on}`; };
 
 // Shown when a book is finished: one well-known verse from each. Berean Standard Bible, public domain.
+// Seven of the books aren't in that translation, so theirs are from the World English Bible, also public domain.
 const BOOK_VERSES = {
+  "TOB": ["Tobit 4:19", "Bless the Lord your God at all times, and ask of him that your ways may be made straight, and that all your paths and counsels may prosper."],
+  "JDT": ["Judith 9:11", "You are a helper of the oppressed, a helper of the weak, a protector of the forsaken, a savior of those who are without hope."],
+  "1MA": ["1 Maccabees 3:19", "Victory in battle stands not in the multitude of an army, but strength is from heaven."],
+  "2MA": ["2 Maccabees 8:18", "“For they,” he said, “trust their weapons and daring deeds, but we trust in the almighty God.”"],
+  "WIS": ["Wisdom 6:12", "Wisdom is radiant and doesn’t fade away; and is easily seen by those who love her, and found by those who seek her."],
+  "SIR": ["Sirach 6:14", "A faithful friend is a strong defense. He who has found him has found a treasure."],
+  "BAR": ["Baruch 3:34", "The stars shone in their watches, and were glad. When he called them, they said, “Here we are.” They shone with gladness to him who made them."],
   "GEN": ["Genesis 1:1", "In the beginning God created the heavens and the earth."],
   "EXO": ["Exodus 14:14", "The LORD will fight for you; you need only to be still."],
   "LEV": ["Leviticus 19:18", "Do not seek revenge or bear a grudge against any of your people, but love your neighbor as yourself. I am the LORD."],
@@ -146,13 +179,13 @@ const logo = () => `<svg viewBox="0 0 1500 214" role="img" aria-label="Bible Boo
 // ---------- saved progress ----------
 // Keeps the app’s first name on purpose: changing this would lose everyone’s saved reading.
 const KEY = 'bible-track:v1';
-const state = { read: {}, notes: {}, badges: [], finished: {}, last: {}, palette: 'glass', version: '111', haptics: true };
+const state = { read: {}, notes: {}, badges: [], finished: {}, last: {}, palette: 'glass', version: '111', haptics: true, other: {} };
 function clean(raw) {
   const out = {};
-  for (const id of ALL) {
+  for (const id in MOST) {
     const list = raw && raw[id];
     if (!Array.isArray(list)) continue;
-    const ok = [...new Set(list)].filter(c => Number.isInteger(c) && c >= 1 && c <= BOOKS[id].n).sort((a, b) => a - b);
+    const ok = [...new Set(list)].filter(c => Number.isInteger(c) && c >= 1 && c <= MOST[id]).sort((a, b) => a - b);
     if (ok.length) out[id] = ok;
   }
   return out;
@@ -160,9 +193,9 @@ function clean(raw) {
 // Notes are kept as { GEN: { 3: 'what I noticed' } }.
 function cleanNotes(raw) {
   const out = {};
-  for (const id of ALL) {
+  for (const id in MOST) {
     const list = raw && raw[id]; if (!list || typeof list !== 'object') continue;
-    for (let c = 1; c <= BOOKS[id].n; c++) if (typeof list[c] === 'string' && list[c].trim()) (out[id] = out[id] || {})[c] = list[c];
+    for (let c = 1; c <= MOST[id]; c++) if (typeof list[c] === 'string' && list[c].trim()) (out[id] = out[id] || {})[c] = list[c];
   }
   return out;
 }
@@ -170,17 +203,18 @@ function cleanNotes(raw) {
 //   badges:   [{ id, t, old }], where t is when it was earned and old means archived
 //   finished: when each book was finished this time through; forgotten when the book is cleared
 //   last:     when each badge was last given out, so one that was deleted doesn't come straight back
-const BADGES = [...ALL, ...GROUPS.map(g => g.id).filter(id => id !== 'prophets')];
+// 'bible73' remembers when the whole Catholic Bible was finished, so someone with a gold badge for 66 books can earn one for 73.
+const ANY_BADGE = [...Object.keys(MOST), ...GROUPS.map(g => g.id).filter(id => id !== 'prophets')];
 const DAY = 864e5;
 const badgesFor = id => state.badges.filter(b => b.id === id && !b.old);
 function cleanTimes(raw) {
   const out = {};
-  for (const id of BADGES) if (raw && Number.isFinite(raw[id]) && raw[id] > 0) out[id] = raw[id];
+  for (const id of [...ANY_BADGE, 'bible73']) if (raw && Number.isFinite(raw[id]) && raw[id] > 0) out[id] = raw[id];
   return out;
 }
 function cleanBadges(raw) {
   const seen = new Set();
-  return (Array.isArray(raw) ? raw : []).filter(b => b && BADGES.includes(b.id) && Number.isFinite(b.t) && b.t > 0 && !seen.has(b.id + b.t) && seen.add(b.id + b.t))
+  return (Array.isArray(raw) ? raw : []).filter(b => b && ANY_BADGE.includes(b.id) && Number.isFinite(b.t) && b.t > 0 && !seen.has(b.id + b.t) && seen.add(b.id + b.t))
     .map(b => ({ id: b.id, t: b.t, ...(b.old ? { old: true } : {}) }));
 }
 // The first version of badges only kept one date for each.
@@ -190,15 +224,16 @@ function award() {
   let now = Date.now(), any = false; // a step apart, so a section always comes after the book that finished it
   for (const id of BADGES) {
     const have = badgesFor(id);
-    if (!isDone(id)) { if (!state.badges.some(b => b.id === id && b.t > (state.last[id] || 0) - DAY)) { delete state.last[id]; delete state.finished[id]; } continue; }
+    if (!isDone(id)) { if (!state.badges.some(b => b.id === id && b.t > (state.last[id] || 0) - DAY)) { delete state.last[id]; delete state.finished[id]; if (id === 'bible') delete state.last.bible73; } continue; }
     if (BOOKS[id] && !state.finished[id]) { state.finished[id] = now++; any = true; }
     // A section, or the whole Bible, is earned again only once every book in it has been read again.
+    const key = id === 'bible' && catholic ? 'bible73' : id;
     const since = BOOKS[id] ? state.finished[id] : Math.min(...group(id).ids.map(b => state.finished[b]));
-    if (since <= (state.last[id] || 0)) continue;
+    if (since <= (state.last[key] || 0)) continue;
     any = true;
-    if (have.some(b => now - b.t < DAY)) { state.last[id] = now++; continue; } // cleared by mistake and marked again
+    if (have.some(b => now - b.t < DAY) && !(key === 'bible73' && !state.last[key])) { state.last[id] = state.last[key] = now++; continue; } // cleared by mistake and marked again
     if (id !== 'bible') have.forEach(b => { b.old = true; }); // the newest shows; the earlier one goes to the archive
-    state.badges.push({ id, t: now }); state.last[id] = now++;
+    state.badges.push({ id, t: now }); state.last[id] = state.last[key] = now++;
   }
   return any;
 }
@@ -207,9 +242,10 @@ const putBack = kept => { [state.badges, state.finished, state.last] = JSON.pars
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY)) || {};
+    if (VERSIONS.some(v => v[0] === s.version)) state.version = s.version;
+    buildBookcase(kindOf(state.version)); state.other = s.other && typeof s.other === 'object' ? s.other : {};
     state.read = clean(s.read); state.notes = cleanNotes(s.notes); Object.assign(state, badgeData(s));
     if (PALETTES[s.palette]) state.palette = s.palette;
-    if (VERSIONS.some(v => v[0] === s.version)) state.version = s.version;
     state.haptics = s.haptics !== false;
   } catch (e) { /* first visit, or storage is off */ }
   if (award()) save();
@@ -218,7 +254,11 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
   catch (e) { toast('This browser isn’t saving your reading. Turn off private browsing and try again.'); return false; }
 }
-const got = id => (state.read[id] || []).length;
+// Only the chapters in this translation count. Any others (Daniel 13, say) wait, unseen, for the translation that has them.
+const readHere = id => (state.read[id] || []).filter(c => c <= BOOKS[id].n);
+const unseen = id => (state.read[id] || []).filter(c => c > BOOKS[id].n);
+function setRead(id, list) { const l = [...list, ...unseen(id)]; if (l.length) state.read[id] = l; else delete state.read[id]; }
+const got = id => readHere(id).length;
 const done = id => got(id) === BOOKS[id].n;
 const allDone = ids => ids.every(done);
 const chaptersRead = () => ALL.reduce((s, b) => s + got(b), 0);
@@ -230,6 +270,43 @@ function setNote(id, c, text) {
   if (text.trim()) list[c] = text; else delete list[c];
   if (Object.keys(list).length) state.notes[id] = list; else delete state.notes[id];
   return save();
+}
+
+// ---------- switching translation ----------
+// Joel and Malachi are divided differently in the New American Bible, so their chapters are renumbered on the way in and out.
+// Each new chapter lists the old ones it's made from, main one first.
+const RENUMBER = { JOL: { in: { 1: [1], 2: [2], 3: [2], 4: [3] }, out: { 1: [1], 2: [2, 3], 3: [4] } }, MAL: { in: { 1: [1], 2: [2], 3: [3, 4] }, out: { 1: [1], 2: [2], 3: [3], 4: [3] } } };
+const same = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
+function renumber(read, notes, way) {
+  for (const id in RENUMBER) {
+    const map = RENUMBER[id][way], had = read[id] || [], r = [], n = {};
+    for (const c in map) {
+      if (map[c].every(x => had.includes(x))) r.push(+c);
+    }
+    for (const x in notes[id] || {}) { const c = Object.keys(map).find(c => map[c].includes(+x)); n[c] = n[c] ? n[c] + '\n\n' + notes[id][x] : notes[id][x]; }
+    if (r.length) read[id] = r; else delete read[id];
+    if (Object.keys(n).length) notes[id] = n; else delete notes[id];
+  }
+}
+function setVersion(v) {
+  const was = nab; state.version = v; buildBookcase(kindOf(v));
+  if (was !== nab) {
+    // Keep exactly what was there. If nothing changes in the meantime, switching back puts it all back as it was.
+    const before = {}, pick = id => [state.read[id], state.notes[id]].map(x => x ? JSON.parse(JSON.stringify(x)) : null);
+    for (const id in RENUMBER) before[id] = { had: pick(id) };
+    const saved = state.other || {};
+    renumber(state.read, state.notes, nab ? 'in' : 'out');
+    for (const id in RENUMBER) {
+      const s = saved[id];
+      if (s && s.had && s.became && same(before[id].had, s.became)) {
+        if (s.had[0]) state.read[id] = s.had[0]; else delete state.read[id];
+        if (s.had[1]) state.notes[id] = s.had[1]; else delete state.notes[id];
+      }
+      before[id].became = pick(id);
+    }
+    state.other = before;
+  }
+  award(); save();
 }
 const plural = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
 
@@ -259,18 +336,22 @@ const DROPS = [
   16, 0, 6, 22, 11, 2, 14, 0, 3, 19, 8, 28, 12,
   4, 24, 10, 17, 27, 13, 21, 7, 0,
 ];
-const spineHeight = id => 134 - DROPS[ALL.indexOf(id)];
+const DROP = {}; ALL.forEach((id, i) => { DROP[id] = DROPS[i]; }); // ALL is still the standard 66 here
+Object.assign(DROP, { TOB: 14, JDT: 2, '1MA': 21, '2MA': 7, WIS: 19, SIR: 5, BAR: 24 });
+const spineHeight = id => 134 - DROP[id];
+// Up to 13 books fit across a phone. A longer shelf gets two rows.
+const rows = ids => ids.length > 13 ? [ids.slice(0, Math.ceil(ids.length / 2) + 1), ids.slice(Math.ceil(ids.length / 2) + 1)] : [ids];
 const grow = id => 1 + Math.min(BOOKS[id].n, 80) / 45;
 
 function shelfScreen() {
   const n = chaptersRead();
   view.innerHTML = `<div class="top"><h1 class="logo">${logo()}</h1><div class="icons">${badgesButton}${settingsButton}</div></div>
-    <div class="progress"><p>${n ? `<b>${booksRead()} of 66 books</b>, ${n.toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters read` : 'Read every word, in any order, at any pace. Tap a book, then tap each chapter you’ve read.'}</p>${n ? shareButton('Share my progress') : ''}</div>
+    <div class="progress"><p>${n ? `<b>${booksRead()} of ${ALL.length} books</b>, ${n.toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters read` : 'Read every word, in any order, at any pace. Tap a book, then tap each chapter you’ve read.'}</p>${n ? shareButton('Share my progress') : ''}</div>
     <div class="shelves">${SHELVES.map((s, i) => `<section style="${vars(i)}" aria-label="${s.name}">
-      <div class="books">${s.ids.map(id => {
+      ${rows(s.ids).map(ids => `<div class="books">${ids.map(id => {
         const b = BOOKS[id], d = done(id);
-        return `<a class="spine${d ? ' done' : ''}" href="#/book/${id}" style="flex-grow:${(s.ids.length > 5 ? 1 + b.n / 600 : grow(id)).toFixed(2)}" aria-label="${b.name}, ${d ? 'finished' : `${got(id)} of ${b.n} chapters read`}">${d ? '' : `<i style="height:${got(id) / b.n * 100}%"></i>`}<span>${b.name}</span></a>`;
-      }).join('')}</div>
+        return `<a class="spine${d ? ' done' : ''}" href="#/book/${id}" style="flex-grow:${(ids.length > 5 ? 1 + b.n / 600 : grow(id)).toFixed(2)}" aria-label="${b.name}, ${d ? 'finished' : `${got(id)} of ${b.n} chapters read`}">${d ? '' : `<i style="height:${got(id) / b.n * 100}%"></i>`}<span>${b.name}</span></a>`;
+      }).join('')}</div>`).join('')}
       <div class="lip"><b>${s.name}</b><span>${s.ids.filter(done).length} of ${s.ids.length}${allDone(GROUPS[i].ids) ? `<a class="lipshare" href="#/share/${GROUPS[i].id}" aria-label="Share ${GROUPS[i].name}">${ICON}</a>` : ''}</span></div></section>`).join('')}</div>`;
   fitNames(); readyShare('');
 }
@@ -317,7 +398,16 @@ view.addEventListener('touchend', e => {
   swiped = Date.now(); turn(dx < 0 ? 1 : -1);
 }, { passive: true });
 
-const yvLink = (id, c) => `https://www.bible.com/bible/${state.version}/${id}.${c}.${VERSIONS.find(v => v[0] === state.version)[1]}`;
+// Places where YouVersion files a chapter somewhere unexpected.
+const LETTERS = { nrsv: '1_1 3_1 4_1 5_1 8_1 10_1', nab: '1_1 3_1 4_1 4_2 8_1 10_1' }; // Esther's, A to F
+const ELSEWHERE = { nrsv: { 'DAN.13': 'SUS.1_1', 'DAN.14': 'BEL.1_1', 'BAR.6': 'LJE.1_1' }, nab: { 'EST.1': 'ESG.1_2', 'EST.3': 'ESG.3', ...Object.fromEntries([2, 4, 5, 6, 7, 8, 9, 10].map(c => [`EST.${c}`, `ESG.${c}`])) } };
+const isLetters = (id, c) => id === 'EST' && +c === 11;
+// c is a chapter, or a letter from A to F in Esther.
+function yvLink(id, c) {
+  const kind = kindOf(state.version), letter = 'ABCDEF'.indexOf(c);
+  const place = id === 'EST' && letter >= 0 && kind ? 'ESG.' + LETTERS[kind].split(' ')[letter] : (ELSEWHERE[kind] || {})[`${id}.${c}`] || `${id}.${c}`;
+  return `https://www.bible.com/bible/${state.version}/${place}.${VERSIONS.find(v => v[0] === state.version)[1]}`;
+}
 
 function bookScreen(id) {
   const b = BOOKS[id];
@@ -325,33 +415,36 @@ function bookScreen(id) {
     <div style="${vars(b.shelf)}">
     <div class="top bar">${backArrow}<div class="head"><h1>${b.name}</h1><p id="count"></p></div>${shareButton(`Share ${b.name}`)}</div>
     <p class="hint">Touch and hold a chapter to add a note.</p>
-    <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => state.haptics ? `<label class="ch" data-c="${i + 1}"><input type="checkbox" switch><span>${i + 1}</span></label>` : `<button class="ch" data-c="${i + 1}">${i + 1}</button>`).join('')}</div>
+    <div class="grid" role="group" aria-label="Chapters read">${Array.from({ length: b.n }, (_, i) => {
+      const c = i + 1, add = isLetters(id, c), text = add ? 'A–F' : c, cls = 'ch';
+      return state.haptics ? `<label class="${cls}" data-c="${c}"><input type="checkbox" switch><span>${text}</span></label>` : `<button class="${cls}" data-c="${c}">${text}</button>`;
+    }).join('')}</div>
     <div class="yv"><label for="yvc">Read in the YouVersion Bible app</label>
-      <select id="yvc">${Array.from({ length: b.n }, (_, i) => `<option value="${i + 1}">${id === 'PSA' ? 'Psalm' : 'Chapter'} ${i + 1}</option>`).join('')}</select>
+      <select id="yvc">${Array.from({ length: b.n }, (_, i) => i + 1).filter(c => !isLetters(id, c)).map(c => `<option value="${c}">${id === 'PSA' ? 'Psalm' : 'Chapter'} ${c}</option>`).join('')}${isLetters(id, b.n) ? [...'ABCDEF'].map(l => `<option value="${l}">Chapter ${l}</option>`).join('') : ''}</select>
       <a class="btn main" id="yv" target="_blank" rel="noopener">Open in YouVersion</a></div>
     </div><button id="whole"></button></div>${arrows(id)}`;
   slide = 0;
   const sel = $('#yvc'), link = () => { $('#yv').href = yvLink(id, sel.value); };
   const refresh = () => {
-    const read = new Set(state.read[id] || []);
+    const read = new Set(readHere(id));
     view.querySelectorAll('.ch').forEach(x => { const on = read.has(+x.dataset.c); x.classList.toggle('read', on); const box = x.querySelector('input'); if (box) box.checked = on; else x.setAttribute('aria-pressed', on); });
     markNotes(id);
-    $('#count').textContent = done(id) ? `You’ve read ${b.n === 1 ? 'the whole book' : `all ${b.n} chapters`}` : `${read.size} of ${plural(b.n, 'chapter')} read`;
+    $('#count').textContent = done(id) ? `You’ve read ${b.n === 1 ? 'the whole book' : `all ${count(id)}`}` : `${read.size} of ${b.n}${isLetters(id, b.n) ? '' : b.n === 1 ? ' chapter' : ' chapters'} read`;
     $('#whole').textContent = done(id) ? 'Clear this book' : 'Mark the whole book read';
     let next = 1; while (read.has(next) && next < b.n) next++;
-    sel.value = read.has(next) ? 1 : next; link(); readyShare(id);
+    sel.value = read.has(next) ? 1 : isLetters(id, next) ? 'A' : next; link(); readyShare(id);
   };
   const change = (list, undoable) => {
     clearTimeout(celebrateTimer);
-    const before = state.read[id] || [], kept = keepBadges(), was = [id, ...GROUPS.map(g => g.id)].filter(isDone);
-    if (list.length) state.read[id] = list; else { delete state.read[id]; delete state.finished[id]; }
+    const before = [...(state.read[id] || [])], kept = keepBadges(), was = [id, ...GROUPS.map(g => g.id)].filter(isDone);
+    setRead(id, list); if (!list.length) delete state.finished[id];
     award(); save(); refresh();
     const fresh = [id, ...GROUPS.map(g => g.id)].filter(x => isDone(x) && !was.includes(x));
     if (fresh.length) {
       celebrate = true; alsoFinished = fresh.at(-1) === id ? '' : fresh.at(-1);
       celebrateTimer = setTimeout(() => { location.hash = '#/share/' + id; }, 750);
     }
-    if (undoable) toast(badgesFor(id).length ? `${b.name} cleared. Its badge stays.` : `${b.name} cleared`, 'Undo', () => { state.read[id] = before; putBack(kept); save(); if (location.hash === '#/book/' + id) refresh(); else route(); });
+    if (undoable) toast(badgesFor(id).length ? `${b.name} cleared. Its badge stays.` : `${b.name} cleared`, 'Undo', () => { if (before.length) state.read[id] = before; else delete state.read[id]; putBack(kept); save(); if (location.hash === '#/book/' + id) refresh(); else route(); });
   };
   const grid = view.querySelector('.grid');
   onHold(grid, '.ch', ch => openNote(id, +ch.dataset.c));
@@ -361,7 +454,7 @@ function bookScreen(id) {
   grid.onclick = e => { if (e.target.closest('button.ch')) mark(e.target); };
   const mark = el => {
     const c = +el.closest('.ch').dataset.c; tick();
-    const s = new Set(state.read[id] || []); s.has(c) ? s.delete(c) : s.add(c);
+    const s = new Set(readHere(id)); s.has(c) ? s.delete(c) : s.add(c);
     change([...s].sort((x, y) => x - y));
   };
   $('#whole').onclick = () => done(id) ? change([], true) : change(Array.from({ length: b.n }, (_, i) => i + 1));
@@ -370,11 +463,12 @@ function bookScreen(id) {
 
 // ---------- notes: touch and hold a chapter ----------
 const tick = () => { if (state.haptics && navigator.vibrate) navigator.vibrate(12); };
-const chapterName = (id, c) => BOOKS[id].n === 1 ? BOOKS[id].name : `${id === 'PSA' ? 'Psalm' : BOOKS[id].name} ${c}`;
+const count = id => isLetters(id, BOOKS[id].n) ? '10 chapters, plus A–F' : plural(BOOKS[id].n, 'chapter');
+const chapterName = (id, c) => isLetters(id, c) ? 'Esther A–F' : BOOKS[id].n === 1 ? BOOKS[id].name : `${id === 'PSA' ? 'Psalm' : BOOKS[id].name} ${c}`;
 function markNotes(id) {
   view.querySelectorAll('.ch').forEach(x => {
     const c = x.dataset.c, has = !!noteOn(id, c);
-    x.classList.toggle('noted', has); (x.querySelector('input') || x).setAttribute('aria-label', `Chapter ${c}${has ? ', has a note' : ''}`);
+    x.classList.toggle('noted', has); (x.querySelector('input') || x).setAttribute('aria-label', `${isLetters(id, c) ? 'Chapters A to F' : `Chapter ${c}`}${has ? ', has a note' : ''}`);
   });
 }
 let held = false;
@@ -558,7 +652,7 @@ function drawInvite(x, bottom, edge = 80) {
 function drawShelves() {
   const p = pal(), [c, x] = sheet(1080, 1920, p.bg), n = booksRead();
   x.fillStyle = p.ink; x.font = `800 88px ${SERIF}`;
-  x.fillText(n === 66 ? 'All 66 books' : chaptersRead() ? `${n} of 66 books` : 'I’m reading the Bible', 60, 138);
+  x.fillText(n === ALL.length ? `All ${n} books` : chaptersRead() ? `${n} of ${ALL.length} books` : 'I’m reading the Bible', 60, 138);
   x.font = `500 40px ${SANS}`;
   x.fillText(`${chaptersRead().toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} chapters of the Bible read`, 60, 196);
   SHELVES.forEach((s, i) => {
@@ -583,7 +677,7 @@ function drawFinished(id) {
   while (size > 50 && (lines.length > maxLines || lines.length * size > maxH || lines.some(l => x.measureText(l).width > 920)));
   let y = 150 + size * .98; for (const l of lines) { x.fillText(l, 74, y); y += size; }
   const ch = ids.reduce((s, b) => s + BOOKS[b].n, 0);
-  x.font = `500 44px ${SANS}`; x.fillText(ids.length > 1 ? `${ids.length} books, ${plural(ch, 'chapter')}` : plural(ch, 'chapter'), 80, y - size + 84);
+  x.font = `500 44px ${SANS}`; x.fillText(ids.length > 1 ? `${ids.length} books, ${plural(ch, 'chapter')}` : count(id), 80, y - size + 84);
   const top = y - size + 130, floor = 1112;
   if (big) {
     const shelves = SHELVES.filter(s => ids.includes(s.ids[0])), step = (floor - top) / shelves.length;
@@ -607,20 +701,20 @@ function drawFinished(id) {
 
 // A book that's still in progress: its chapters, colored in as far as they've been read.
 function drawProgress(id) {
-  const p = pal(), b = BOOKS[id], k = shades(b.shelf), n = got(id), read = new Set(state.read[id] || []);
+  const p = pal(), b = BOOKS[id], k = shades(b.shelf), n = got(id), read = new Set(readHere(id));
   const [c, x] = sheet(1080, 1350, p.bg);
   x.fillStyle = k.full; x.fillRect(0, 0, 1080, 28);
   x.fillStyle = p.ink; x.font = `500 58px ${SANS}`; x.fillText(n ? 'I’m reading the book of' : 'I’m starting the book of', 80, 150);
   let size = 154; do { size -= 4; x.font = `800 ${size}px ${SERIF}`; } while (x.measureText(b.name).width > 920);
   x.fillText(b.name, 76, 158 + size);
-  x.font = `500 44px ${SANS}`; x.fillText(n ? `${n} of ${plural(b.n, 'chapter')} read` : plural(b.n, 'chapter'), 80, 238 + size);
+  x.font = `500 44px ${SANS}`; x.fillText(n ? `${n} of ${isLetters(id, b.n) ? b.n : plural(b.n, 'chapter')} read` : count(id), 80, 238 + size);
   const top = 296 + size, H = 1112 - top; let cell = 0, cols = 1;
   for (let k2 = 1; k2 <= 15; k2++) { const w = Math.min(920 / k2, H / Math.ceil(b.n / k2), 190); if (w > cell) { cell = w; cols = k2; } }
   const gap = Math.max(5, cell * .09); x.textAlign = 'center'; x.textBaseline = 'middle';
   for (let i = 0; i < b.n; i++) {
     const w = cell - gap, l = 80 + i % cols * cell, t = top + Math.floor(i / cols) * cell, d = read.has(i + 1);
     x.fillStyle = d ? k.full : k.tint; x.beginPath(); x.roundRect ? x.roundRect(l, t, w, w, w * .1) : x.rect(l, t, w, w); x.fill();
-    x.fillStyle = d ? k.on : p.ink; x.font = `${d ? 800 : 500} ${w * .42}px ${SANS}`; x.fillText(i + 1, l + w / 2, t + w * .53);
+    x.fillStyle = d ? k.on : p.ink; x.font = `${d ? 800 : 500} ${w * .42}px ${SANS}`; x.fillText(isLetters(id, i + 1) ? 'A–F' : i + 1, l + w / 2, t + w * .53, w * .86);
   }
   x.textBaseline = 'alphabetic'; x.fillStyle = p.ink; drawInvite(x, 1322);
   return c;
@@ -641,7 +735,7 @@ function badgesScreen(which) {
   // #/badges/sample shows every badge with made-up dates. It reads and saves nothing.
   const sample = which === 'sample', archive = which === 'archive';
   const mine = () => (sample ? BADGES.map((id, i) => ({ id, t: new Date(2026, 11 + (id === 'bible' ? 24 : i % 24), 1).getTime() + i }))
-    : state.badges.filter(b => !!b.old === archive)).sort((a, b) => a.t - b.t); // first to last
+    : state.badges.filter(b => !!b.old === archive && BADGES.includes(b.id))).sort((a, b) => a.t - b.t); // first to last
   const called = b => BOOKS[b.id] ? BOOKS[b.id].name : BADGE_NAMES[b.id];
   const metal = b => b.id === 'bible' ? 'gold' : BOOKS[b.id] ? 'bronze' : 'silver';
   const art = b => `<span class="ribbon ${metal(b)}">${ribbon(metal(b))}${metal(b) === 'gold' ? '<i class="foil"></i><i class="glint"></i>' : ''}</span>`;
@@ -723,25 +817,25 @@ function settingsScreen() {
     ${installed ? '' : `<h2>Get started</h2><h3>Add it to your Home Screen</h3>${steps}<p>Do this first. Chapters you mark here may not carry over.</p>`}
     <h2>Make it yours</h2>
     <h3>Theme Color</h3><div class="pals">${Object.entries(PALETTES).map(([k, [name, bg, ink, c]]) => `<button class="pal" data-p="${k}" aria-pressed="${k === state.palette}" style="background:${bg};color:${ink}"><div>${c.split(' ').map((h, i) => `<i style="background:${h};height:${72 + i * 5 % 4 * 9}%"></i>`).join('')}</div>${name}</button>`).join('')}</div>
-    <div class="line"><label for="ver"><b>Bible translation</b><br>For YouVersion links</label><select id="ver">${VERSIONS.map(([v, n]) => `<option value="${v}"${v === state.version ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+    <div class="version"><label for="ver"><b>Bible translation</b><br>Used for YouVersion links</label><select id="ver">${VERSIONS.map(([v, short, name]) => `<option value="${v}"${v === state.version ? ' selected' : ''}>${short} – ${name}</option>`).join('')}</select></div>
     <button class="line" id="haptics" role="switch" aria-checked="${state.haptics}"><span><b>Haptic feedback</b><br>A small tick when you mark a chapter</span><i class="toggle"></i></button>
     <h2>Your reading</h2>
     <h3>Backup</h3><p>Your reading and notes are saved only on this device.</p>
     <div class="row"><button id="out">Save a backup</button><button id="in">Restore a backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
     <button class="quietlink" id="wipe">Clear all my reading</button>
-    <p class="credit">Verses are from the Berean Standard Bible.</p>`;
+    <p class="credit">Verses are from the Berean Standard Bible${catholic ? ' and the World English Bible' : ''}.</p>`;
   view.querySelector('.pals').onclick = e => {
     const b = e.target.closest('.pal'); if (!b) return;
     state.palette = b.dataset.p; save(); paint();
     view.querySelectorAll('.pal').forEach(x => x.setAttribute('aria-pressed', x === b));
   };
-  $('#ver').onchange = e => { state.version = e.target.value; save(); };
+  $('#ver').onchange = e => { setVersion(e.target.value); };
   $('#haptics').onclick = () => { state.haptics = !state.haptics; $('#haptics').setAttribute('aria-checked', state.haptics); save(); tick(); };
   $('#out').onclick = async () => {
     const n = chaptersRead(), notes = noteCount();
     if (!n && !notes && !state.badges.length) return toast('There’s nothing to back up yet. No chapters are marked here.');
     const day = new Date(), stamp = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(v => String(v).padStart(2, '0')).join('-');
-    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, notes: state.notes, badges: state.badges, finished: state.finished, last: state.last, palette: state.palette, version: state.version, haptics: state.haptics })], `bible-bookcase-backup-${stamp}.json`, { type: 'application/json' });
+    const f = new File([JSON.stringify({ app: 'bible-track', read: state.read, notes: state.notes, badges: state.badges, finished: state.finished, last: state.last, palette: state.palette, version: state.version, other: state.other, haptics: state.haptics })], `bible-bookcase-backup-${stamp}.json`, { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
     toast(`Backup made with ${n || notes ? tally(n, notes) : plural(state.badges.length, 'badge')}`);
   };
@@ -754,6 +848,9 @@ function settingsScreen() {
       const add = clean(d.read), notes = cleanNotes(d.notes), old = chaptersRead(); let newNotes = 0;
       const theirs = badgeData(d);
       if (!Object.keys(add).length && !Object.keys(notes).length && !theirs.badges.length) return toast('That backup is empty. Look for an older backup file.');
+      const looks = state.palette + state.version + state.haptics;
+      // Use the backup's translation first, so its chapter numbers mean the same thing here.
+      if (VERSIONS.some(v => v[0] === d.version) && d.version !== state.version) setVersion(d.version);
       for (const id in add) state.read[id] = [...new Set([...(state.read[id] || []), ...add[id]])].sort((a, b) => a - b);
       // A note never replaces a different one already here: both are kept.
       for (const id in notes) for (const c in notes[id]) {
@@ -766,13 +863,11 @@ function settingsScreen() {
         if (same) same.t = Math.min(same.t, b.t); else state.badges.push(b);
       }
       // Only the whole Bible can have more than one badge out at a time.
-      for (const id of BADGES) if (id !== 'bible') badgesFor(id).sort((a, b) => b.t - a.t).slice(1).forEach(b => { b.old = true; });
+      for (const id of ANY_BADGE) if (id !== 'bible') badgesFor(id).sort((a, b) => b.t - a.t).slice(1).forEach(b => { b.old = true; });
       for (const id in theirs.finished) if (isDone(id)) state.finished[id] = state.finished[id] || theirs.finished[id];
       for (const id in theirs.last) state.last[id] = Math.max(state.last[id] || 0, theirs.last[id]);
       const newBadges = state.badges.length - had; award();
-      const looks = state.palette + state.version + state.haptics;
       if (PALETTES[d.palette]) state.palette = d.palette;
-      if (VERSIONS.some(v => v[0] === d.version)) state.version = d.version;
       if (typeof d.haptics === 'boolean') state.haptics = d.haptics;
       const restyled = looks !== state.palette + state.version + state.haptics;
       save(); paint(); settingsScreen(); const more = chaptersRead() - old;
@@ -788,12 +883,12 @@ function settingsScreen() {
   $('#wipe').onclick = () => {
     if (!chaptersRead()) return toast('There’s nothing marked yet');
     const clear = archive => {
-      const old = state.read, kept = keepBadges();
-      if (archive) state.badges.forEach(b => { if (b.id !== 'bible') b.old = true; });
-      state.read = {}; state.finished = {}; award(); save();
+      const old = JSON.parse(JSON.stringify(state.read)), kept = keepBadges();
+      if (archive) state.badges.forEach(b => { if (b.id !== 'bible' && BADGES.includes(b.id)) b.old = true; });
+      state.other = {}; ALL.forEach(id => setRead(id, [])); ALL.forEach(id => delete state.finished[id]); award(); save();
       toast(archive ? 'Reading cleared and badges archived' : 'All reading cleared', 'Undo', () => { state.read = old; putBack(kept); save(); route(); });
     };
-    const count = state.badges.filter(b => !b.old && b.id !== 'bible').length, gold = badgesFor('bible').length;
+    const count = state.badges.filter(b => !b.old && b.id !== 'bible' && BADGES.includes(b.id)).length, gold = badgesFor('bible').length;
     const text = `Every chapter will be unmarked.${noteCount() ? ' Your notes will stay.' : ''}`;
     if (!count) return ask('Clear all your reading?', text + (gold ? ' Your gold Bible badge always stays.' : ''), '', [['Clear my reading', () => clear(false)], ['Cancel']]);
     ask('Clear all your reading?', `${text} Do you want to archive your ${plural(count, 'badge')} too?${gold ? ' Your gold Bible badge always stays.' : ''}`, '',
@@ -817,7 +912,7 @@ function route() {
   const [, page, id] = location.hash.split('/');
   last = '';
   if (page === 'book' && BOOKS[id]) bookScreen(id);
-  else if (page === 'share' && (isDone(id) || state.badges.some(b => b.id === id))) finishScreen(id);
+  else if (page === 'share' && (BOOKS[id] || group(id)) && (isDone(id) || state.badges.some(b => b.id === id))) finishScreen(id);
   else if (page === 'settings') settingsScreen();
   else if (page === 'badges') badgesScreen(id);
   else { shelfScreen(); last = 'shelf'; }
